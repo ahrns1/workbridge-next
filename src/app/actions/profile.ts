@@ -52,7 +52,12 @@ export async function saveProfile(_prev: FormState, formData: FormData): Promise
 
   const name = text(formData, "name", 50);
   if (!name) return { error: "이름을 입력해 주세요." };
-  const update: Record<string, unknown> = { name, bio: text(formData, "bio", 2000) };
+  const avatar = text(formData, "avatar_url", 500);
+  const avatarPrefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/${user.id}/`;
+  if (avatar && !(avatar.startsWith(avatarPrefix) && !avatar.slice(avatarPrefix.length).includes("/"))) {
+    return { error: "프로필 이미지 주소가 올바르지 않습니다. 이미지를 다시 올려 주세요." };
+  }
+  const update: Record<string, unknown> = { name, bio: text(formData, "bio", 2000), avatar_url: avatar };
 
   if (profile.role === "client") {
     const field = text(formData, "business_field", 30);

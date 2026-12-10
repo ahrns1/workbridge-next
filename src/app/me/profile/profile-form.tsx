@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { AvatarField } from "./avatar-field";
 
 function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
   return (
@@ -34,6 +35,7 @@ export function ProfileForm({ profile, email, next }: { profile: Profile; email:
     <form action={action} className="flex flex-col gap-5">
       <input type="hidden" name="next" value={next} />
       <Field id="email" label="이메일"><Input id="email" value={email ?? ""} disabled /></Field>
+      <AvatarField userId={profile.id} initialUrl={profile.avatar_url} />
       <Field id="name" label="이름 (필수)"><Input id="name" name="name" defaultValue={profile.name} maxLength={50} required /></Field>
       <Field id="bio" label="자기소개"><Textarea id="bio" name="bio" defaultValue={profile.bio ?? ""} maxLength={2000} rows={4} /></Field>
 

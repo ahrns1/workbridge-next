@@ -2,7 +2,7 @@
 
 - 서버: Supabase 프로젝트 `workbridge` (`fwjpgvivgiwwhdumkanw`). 예비 제출안 `workbridge-app`과 같은 서버를 쓴다. 새 서버는 만들지 않았다.
 - 예비 제출안의 표(`app_state`, `state_signal`, `orders`)는 `20261209000001_app_state_orders.sql`이 만든다. 이 파일은 원격 마이그레이션 기록과 맞추려고 그대로 복사해 두었다. 새 앱은 이 표를 쓰지 않는다.
-- 새 앱의 표 8개와 정책은 `migrations/20261211000001~3`이다.
+- 새 앱의 표 8개와 정책은 `migrations/20261211000001~3`, 프로필 이미지 버킷은 `20261211000004`다.
 
 ## ERD
 
@@ -50,6 +50,15 @@ erDiagram
 - 기록 확인: `npx supabase migration list --remote`
 - RLS 시험: `npx supabase db query --remote --yes -f supabase/tests/rls_check.sql`. 결과에 FAIL 줄이 없고 `lines=34`이면 통과다. 시험 데이터는 모두 되돌린다.
 - 보안 점검: `npx supabase db advisors --remote`
+
+## Storage
+
+| 버킷 | 공개 범위 | 쓰기 | 제한 |
+|---|---|---|---|
+| `avatars` | 공개 주소로 읽기만(목록 조회 정책 없음) | 로그인한 사람이 본인 폴더(`{user_id}/`)에만 올리고 지운다 | 2MB, PNG, JPG, WEBP |
+
+- 저장할 때 서버(`saveProfile`)가 이미지 주소가 본인 폴더의 공개 주소인지 다시 검사한다.
+- 시험(되돌림): 본인 폴더 올리기 허용, 남의 폴더 올리기 거부(42501). 삭제는 SQL로 직접 할 수 없어(Storage 보호 장치) 정책 문장으로만 확인했다.
 
 ## 인증 설정 (RFP 3.1.1 기록, 2026-12-11 `config pull`로 확인)
 
