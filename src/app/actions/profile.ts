@@ -1,0 +1,92 @@
+"use server";
+// 역할 선택과 프로필 저장. 서버에서 세션을 다시 확인하고, DB에서는 RLS와 열 권한이 다시 막는다.
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { getUser, getProfile } from "@/lib/auth";
+import { BUSINESS_FIELDS, CATEGORIES, normalizeSkills } from "@/lib/options";
+import { safeNext } from "@/lib/safe-next";
+import type { FormState } from "./auth";
+
+export async function chooseRole(formData: FormData): Promise<void> {
+  const next = safeNext(String(formData.get("next") ?? ""));
+  const role = String(formData.get("role") ?? "");
+  const user = await getUser();
+  if (!user) redirect(`/login?next=${encodeURIComponent("/onboarding/role")}`);
+  if (role !== "client" && role !== "freelancer") redirect(`/onboarding/role?next=${encodeURIComponent(next)}`);
+
+  const profile = await getProfile(user.id);
+  if (!profile?.role) {
+    const supabase = await createClient();
+    const { error } = await supabase.from("profiles").update({ role }).eq("id", user.id).is("role", null);
+    if (error) redirect(`/onboarding/role?next=${encodeURIComponent(next)}&error=1`);
+  }
+  // 역할을 고른 뒤 프로필 입력으로 유도하고, 저장하면 원래 가려던 곳(next)으로 돌아간다.
+  redirect(`/me/profile?next=${encodeURIComponent(next)}&first=1`);
+}
+
+function text(formData: FormData, key: string, max: number): string | null {
+  const v = String(formData.get(key) ?? "").trim();
+  return v ? v.slice(0, max) : null;
+}
+
+function url(formData: FormData, key: string): string | null | "invalid" {
+  const v = text(formData, key, 300);
+  if (!v) return null;
+  return /^https?:\/\/\S+$/.test(v) ? v : "invalid";
+}
+
+function int(formData: FormData, key: string, min: number, max: number): number | null | "invalid" {
+  const raw = String(formData.get(key) ?? "").trim();
+  if (!raw) return null;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= min && n <= max ? n : "invalid";
+}
+
+export async function saveProfile(_prev: FormState, formData: FormData): Promise<FormState> {
+  const nextRaw = String(formData.get("next") ?? "");
+  const user = await getUser();
+  if (!user) redirect(`/login?next=${encodeURIComponent("/me/profile")}`);
+  const profile = await getProfile(user.id);
+  if (!profile?.role) redirect("/onboarding/role");
+
+  const name = text(formData, "name", 50);
+  if (!name) return { error: "이름을 입력해 주세요." };
+  const update: Record<string, unknown> = { name, bio: text(formData, "bio", 2000) };
+
+  if (profile.role === "client") {
+    const field = text(formData, "business_field", 30);
+    if (!field || !(BUSINESS_FIELDS as readonly string[]).includes(field)) return { error: "사업 분야를 골라 주세요." };
+    const etc = text(formData, "business_field_etc", 100);
+    if (field === "기타" && !etc) return { error: "사업 분야 '기타'의 내용을 적어 주세요." };
+    const website = url(formData, "website_url");
+    if (website === "invalid") return { error: "웹사이트 주소는 http:// 또는 https://로 시작해야 합니다." };
+    Object.assign(update, {
+      company_name: text(formData, "company_name", 100),
+      business_field: field,
+      business_field_etc: field === "기타" ? etc : null,
+      website_url: website,
+    });
+  } else {
+    const categories = formData.getAll("categories").map(String).filter((c) => (CATEGORIES as readonly string[]).includes(c));
+    const custom = String(formData.get("skills_custom") ?? "").split(",");
+    const skills = normalizeSkills([...formData.getAll("skills").map(String), ...custom]);
+    const career = int(formData, "career_years", 0, 60);
+    const rate = int(formData, "hourly_rate", 0, 10_000_000);
+    const portfolio = url(formData, "portfolio_url");
+    if (categories.length === 0) return { error: "활동 분야를 하나 이상 골라 주세요." };
+    if (skills.length === 0) return { error: "기술 스택을 하나 이상 골라 주세요." };
+    if (career === null || career === "invalid") return { error: "경력 연수를 0~60 사이 숫자로 입력해 주세요." };
+    if (rate === null || rate === "invalid") return { error: "시간당 단가를 0 이상의 숫자(원)로 입력해 주세요." };
+    if (portfolio === "invalid") return { error: "포트폴리오 주소는 http:// 또는 https://로 시작해야 합니다." };
+    Object.assign(update, { categories, skills, career_years: career, hourly_rate: rate, portfolio_url: portfolio });
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("profiles").update(update).eq("id", user.id);
+  if (error) return { error: `저장하지 못했습니다. (${error.message})` };
+
+  revalidatePath("/", "layout");
+  if (nextRaw) redirect(safeNext(nextRaw));
+  return { notice: "프로필을 저장했습니다." };
+}
