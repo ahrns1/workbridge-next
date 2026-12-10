@@ -5,15 +5,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { DEAL_LABEL, PROJECT_COLUMNS, formatBudget, formatDate, isEditableStatus, type ProjectRow } from "@/lib/projects";
+import { DEAL_LABEL, PROJECT_COLUMNS, formatBudget, formatDate, isEditableStatus, isUuid, type ProjectRow } from "@/lib/projects";
+import { APPLICATION_STATUS_LABEL, type ApplicationStatus } from "@/lib/applications";
 import { recommendProjects } from "@/lib/project-query";
 import { PhaseBadge, ProjectCard } from "@/components/project-card";
 import { buttonVariants } from "@/components/ui/button";
 import { DeleteProjectButton } from "./delete-button";
 
 export const metadata = { title: "프로젝트 | 워크브릿지" };
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const NOTICE: Record<string, string> = {
   created: "프로젝트를 등록했습니다.",
@@ -35,12 +34,41 @@ async function Recommendations({ base }: { base: ProjectRow }) {
   );
 }
 
+// 지원 영역(RFP 3.2.4): 비로그인과 프리랜서에게 "지원하기", 이미 지원한 프리랜서에게 "내 지원서 보기".
+// 의뢰인(남의 프로젝트)에게는 보이지 않는다. 로그인, 역할, 프로필 확인은 지원 화면이 한다.
+async function ApplyArea({ p, userId }: { p: ProjectRow; userId: string | null }) {
+  type Mine = { id: string; status: ApplicationStatus };
+  let mine: Mine | null = null;
+  if (userId) {
+    const supabase = await createClient();
+    const [{ data: me }, { data: app }] = await Promise.all([
+      supabase.from("profiles").select("role").eq("id", userId).maybeSingle(),
+      supabase.from("applications").select("id, status").eq("project_id", p.id).eq("freelancer_id", userId).maybeSingle(),
+    ]);
+    if (me?.role === "client") return null;
+    mine = app as Mine | null;
+  }
+  if (mine) {
+    return (
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-4 text-sm">
+        <span>지원 상태: <strong>{APPLICATION_STATUS_LABEL[mine.status]}</strong></span>
+        <Link href={`/me/applications#application-${mine.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>내 지원서 보기</Link>
+      </div>
+    );
+  }
+  if (p.phase === "upcoming") {
+    return <p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">모집 시작일({formatDate(p.recruit_start_at)})부터 지원할 수 있습니다.</p>;
+  }
+  if (p.phase !== "open") return null;
+  return <Link href={`/projects/${p.id}/apply`} className={buttonVariants({ size: "lg" })}>지원하기</Link>;
+}
+
 async function Detail({ params, searchParams }: {
   params: PageProps<"/projects/[id]">["params"];
   searchParams: PageProps<"/projects/[id]">["searchParams"];
 }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
-  if (!UUID_RE.test(id)) notFound();
+  if (!isUuid(id)) notFound();
   const supabase = await createClient();
   const [{ data }, user] = await Promise.all([
     supabase.from("project_list").select(PROJECT_COLUMNS).eq("id", id).maybeSingle(),
@@ -86,6 +114,7 @@ async function Detail({ params, searchParams }: {
           <h2 id="skills" className="text-lg font-semibold">필요한 기술</h2>
           <ul className="flex flex-wrap gap-1">{p.skills.map((s) => <li key={s} className="rounded-md bg-muted px-2 py-0.5 text-sm">{s}</li>)}</ul>
         </section>
+        {!isOwner && <ApplyArea p={p} userId={user?.id ?? null} />}
         {editable && (
           <div className="flex gap-2">
             <Link href={`/projects/${p.id}/edit`} className={buttonVariants({ variant: "outline", size: "sm" })}>수정</Link>

@@ -1,8 +1,8 @@
--- 다른 계정 RLS 시험 (RFP 8.1-2). 47개 항목.
+-- 다른 계정 RLS 시험 (RFP 8.1-2)와 지원 처리 시험 (RFP 3.2.4, 3.3). 61개 항목.
 -- 실행: npx supabase db query --remote --yes -f supabase/tests/rls_check.sql
 -- auth.users의 앞 세 계정을 A(의뢰인), B, C(프리랜서)로 쓴다. 계정은 3개 이상 있어야 한다.
 -- 모든 변경은 트랜잭션 안에서 하고, 끝에 결과를 오류(RESULT_B)로 내보내 전부 되돌린다. 서버에 남는 것은 없다.
--- 판정: 결과에 FAIL 줄이 없고 lines=47이면 통과다.
+-- 판정: 결과에 FAIL 줄이 없고 lines=61이면 통과다.
 begin;
 create or replace function pg_temp.as_user(uid uuid) returns void language plpgsql as $f$
 begin
@@ -18,6 +18,7 @@ end $f$;
 do $t$
 declare
   a uuid; b uuid; c uuid; p uuid; q uuid; q2 uuid; ct uuid; r text := ''; r2 text; n int;
+  p3 uuid; p4 uuid; p5 uuid; x uuid;
 begin
   select id into a from auth.users order by created_at, id limit 1;
   select id into b from auth.users order by created_at, id offset 1 limit 1;
@@ -58,8 +59,8 @@ begin
   begin perform pg_temp.as_user(a); insert into public.applications (project_id, freelancer_id, cover_letter, proposed_amount, proposed_days) values (p, a, 'A', 150, 5);
     r := r || 'T10 FAIL client applied' || E'\n';
   exception when others then r := r || 'T10 ok client cannot apply: ' || sqlstate || E'\n'; end; reset role;
-  perform pg_temp.as_user(a); select count(*) into n from public.applications; reset role; r := r || 'T11 owner sees apps=' || n || ' (2)' || E'\n';
-  perform pg_temp.as_user(b); select count(*) into n from public.applications; reset role; r := r || 'T12 B sees apps=' || n || ' (1)' || E'\n';
+  perform pg_temp.as_user(a); select count(*) into n from public.applications; reset role; r := r || case when n = 2 then 'T11 owner sees 2 apps ok' else 'T11 owner sees 2 apps FAIL got ' || n || ' want 2' end || E'\n';
+  perform pg_temp.as_user(b); select count(*) into n from public.applications; reset role; r := r || case when n = 1 then 'T12 B sees own app only ok' else 'T12 B sees own app only FAIL got ' || n || ' want 1' end || E'\n';
   begin perform pg_temp.as_user(b); update public.applications set status = 'accepted' where freelancer_id = b;
     r := r || 'T13 FAIL applicant self-accept' || E'\n';
   exception when others then r := r || 'T13 ok applicant cannot change status: ' || sqlstate || E'\n'; end; reset role;
@@ -78,9 +79,9 @@ begin
 
   -- 알림(서버가 만든다고 가정)
   insert into public.notifications (user_id, type, project_id, link) values (b, 'application_accepted', p, '/me/applications');
-  perform pg_temp.as_user(a); select count(*) into n from public.notifications; reset role; r := r || 'T18 A sees B notif=' || n || ' (0)' || E'\n';
+  perform pg_temp.as_user(a); select count(*) into n from public.notifications where user_id = b; reset role; r := r || case when n = 0 then 'T18 A cannot see B notif ok' else 'T18 A cannot see B notif FAIL got ' || n || ' want 0' end || E'\n';
   perform pg_temp.as_user(b); update public.notifications set read_at = now() where user_id = b; get diagnostics n = row_count; reset role;
-  r := r || 'T19 B mark read rows=' || n || ' (1)' || E'\n';
+  r := r || case when n = 1 then 'T19 B marks own notif read ok' else 'T19 B marks own notif read FAIL got ' || n || ' want 1' end || E'\n';
   begin perform pg_temp.as_user(b); update public.notifications set link = '/x' where user_id = b;
     r := r || 'T20 FAIL link writable' || E'\n';
   exception when others then r := r || 'T20 ok only read_at writable: ' || sqlstate || E'\n'; end; reset role;
@@ -90,7 +91,7 @@ begin
 
   -- 북마크
   perform pg_temp.as_user(b); insert into public.bookmarks (user_id, project_id) values (b, p); reset role;
-  perform pg_temp.as_user(c); select count(*) into n from public.bookmarks; reset role; r := r || 'T22 C sees B bookmark=' || n || ' (0)' || E'\n';
+  perform pg_temp.as_user(c); select count(*) into n from public.bookmarks; reset role; r := r || case when n = 0 then 'T22 C cannot see B bookmark ok' else 'T22 C cannot see B bookmark FAIL got ' || n || ' want 0' end || E'\n';
   begin perform pg_temp.as_user(c); insert into public.bookmarks (user_id, project_id) values (b, p);
     r := r || 'T23 FAIL bookmark for other' || E'\n';
   exception when others then r := r || 'T23 ok bookmark only own: ' || sqlstate || E'\n'; end; reset role;
@@ -99,9 +100,9 @@ begin
   insert into public.contracts (project_id, application_id, client_id, freelancer_id, agreed_amount, duration_days)
   select p, id, a, b, 150, 5 from public.applications where project_id = p and freelancer_id = b returning id into ct;
   insert into public.payments (contract_id, payer_id, order_id, amount) values (ct, a, 'test-order-1', 150);
-  perform pg_temp.as_user(c); select count(*) into n from public.contracts; reset role; r := r || 'T24 C sees contract=' || n || ' (0)' || E'\n';
-  perform pg_temp.as_user(b); select count(*) into n from public.payments; reset role; r := r || 'T25 B sees payment=' || n || ' (1)' || E'\n';
-  perform pg_temp.as_user(c); select count(*) into n from public.payments; reset role; r := r || 'T26 C sees payment=' || n || ' (0)' || E'\n';
+  perform pg_temp.as_user(c); select count(*) into n from public.contracts; reset role; r := r || case when n = 0 then 'T24 C cannot see contract ok' else 'T24 C cannot see contract FAIL got ' || n || ' want 0' end || E'\n';
+  perform pg_temp.as_user(b); select count(*) into n from public.payments; reset role; r := r || case when n = 1 then 'T25 B sees own payment ok' else 'T25 B sees own payment FAIL got ' || n || ' want 1' end || E'\n';
+  perform pg_temp.as_user(c); select count(*) into n from public.payments; reset role; r := r || case when n = 0 then 'T26 C cannot see payment ok' else 'T26 C cannot see payment FAIL got ' || n || ' want 0' end || E'\n';
   begin perform pg_temp.as_user(a); insert into public.payments (contract_id, payer_id, order_id, amount) values (ct, a, 'test-order-2', 1);
     r := r || 'T27 FAIL user wrote payment' || E'\n';
   exception when others then r := r || 'T27 ok payment server only: ' || sqlstate || E'\n'; end; reset role;
@@ -180,9 +181,81 @@ begin
   begin perform pg_temp.as_user(null); perform private.t47_probe();
     r := r || 'T47 FAIL anon runs new private function' || E'\n';
   exception when others then r := r || 'T47 ok new private function closed to anon: ' || sqlstate || E'\n'; end; reset role;
+  -- 지원 처리와 알림 (마이그레이션 10, RFP 3.2.4, 3.3.1)
+  perform pg_temp.as_user(a);
+  insert into public.projects (client_id, title, description, category, skills, budget_min, budget_max, duration_days, recruit_end_at)
+  values (a, '처리3', '설명', '웹 개발', array['React'], 100, 200, 10, now() + interval '7 days') returning id into p3;
+  insert into public.projects (client_id, title, description, category, skills, budget_min, budget_max, duration_days, recruit_end_at)
+  values (a, '처리4', '설명', '웹 개발', array['React'], 100, 200, 10, now() + interval '7 days') returning id into p4;
+  insert into public.projects (client_id, title, description, category, skills, budget_min, budget_max, duration_days, recruit_end_at)
+  values (a, '처리5', '설명', '웹 개발', array['React'], 100, 200, 10, now() + interval '7 days') returning id into p5;
+  reset role;
+  perform pg_temp.as_user(b);
+  insert into public.applications (project_id, freelancer_id, cover_letter, proposed_amount, proposed_days) values (p3, b, 'B3', 150, 5);
+  insert into public.applications (project_id, freelancer_id, cover_letter, proposed_amount, proposed_days) values (p4, b, 'B4', 150, 5);
+  reset role;
+  perform pg_temp.as_user(c);
+  insert into public.applications (project_id, freelancer_id, cover_letter, proposed_amount, proposed_days) values (p3, c, 'C3', 160, 6) returning id into x;
+  insert into public.applications (project_id, freelancer_id, cover_letter, proposed_amount, proposed_days) values (p4, c, 'C4', 160, 6);
+  reset role;
+  select count(*) into n from public.notifications where user_id = a and type = 'application_received' and project_id in (p3, p4)
+    and link = '/me/projects/' || project_id::text;
+  r := r || case when n = 4 then 'T48 ok client notified per application' else 'T48 FAIL received notifs ' || n end || E'\n';
+  begin perform pg_temp.as_user(b); perform public.decide_application(x, true);
+    r := r || 'T49 FAIL non-owner decided' || E'\n';
+  exception when others then r := r || 'T49 ok non-owner cannot decide: ' || sqlstate || E'\n'; end; reset role;
+  begin perform pg_temp.as_user(null); perform public.decide_application(x, true);
+    r := r || 'T50 FAIL anon decided' || E'\n';
+  exception when others then r := r || 'T50 ok anon cannot decide: ' || sqlstate || E'\n'; end; reset role;
+  begin perform pg_temp.as_user(b); perform workflow.notify(b, 'project_closed', null, null, '/');
+    r := r || 'T51 FAIL user ran internal notify' || E'\n';
+  exception when others then r := r || 'T51 ok internal notify closed: ' || sqlstate || E'\n'; end; reset role;
+  -- 수락: B 수락, C 자동 거절, 프로젝트 계약 대기
+  perform pg_temp.as_user(a);
+  select public.decide_application(ap.id, true) into r2 from public.applications ap where ap.project_id = p3 and ap.freelancer_id = b;
+  reset role;
+  r := r || case when r2 = 'accepted' then 'T52 ok accept returns accepted' else 'T52 FAIL accept ' || coalesce(r2, 'null') end || E'\n';
+  select (select status from public.applications where project_id = p3 and freelancer_id = b) || ',' ||
+         (select status from public.applications where project_id = p3 and freelancer_id = c) || ',' ||
+         (select status from public.projects where id = p3) into r2;
+  r := r || case when r2 = 'accepted,auto_rejected,contract_pending' then 'T53 ok others auto rejected' else 'T53 FAIL ' || coalesce(r2, 'null') end || E'\n';
+  select count(*) into n from public.notifications where project_id = p3
+    and ((user_id = b and type = 'application_accepted') or (user_id = c and type = 'application_auto_rejected'));
+  r := r || case when n = 2 then 'T54 ok accept and auto reject notified' else 'T54 FAIL notifs ' || n end || E'\n';
+  begin perform pg_temp.as_user(a); perform public.decide_application(x, true);
+    r := r || 'T55 FAIL decided twice' || E'\n';
+  exception when others then r := r || 'T55 ok decided once: ' || sqlstate || E'\n'; end; reset role;
+  -- 직접 거절
+  perform pg_temp.as_user(a);
+  select public.decide_application(ap.id, false) into r2 from public.applications ap where ap.project_id = p4 and ap.freelancer_id = c;
+  reset role;
+  select count(*) into n from public.notifications where project_id = p4 and user_id = c and type = 'application_rejected';
+  r := r || case when r2 = 'rejected' and n = 1 then 'T56 ok direct reject notified' else 'T56 FAIL ' || coalesce(r2, 'null') || ' n=' || n end || E'\n';
+  -- 의뢰인 모집 마감: 대기 중인 B만 마감 거절
+  perform pg_temp.as_user(a); select public.close_project(p4) into n; reset role;
+  r := r || case when n = 1 then 'T57 ok close rejects pending' else 'T57 FAIL closed ' || n end || E'\n';
+  select (select status from public.applications where project_id = p4 and freelancer_id = b) || ',' ||
+         (select status from public.applications where project_id = p4 and freelancer_id = c) || ',' ||
+         (select phase from public.project_list where id = p4) || ',' ||
+         (select count(*) from public.notifications where project_id = p4 and user_id = b and type = 'project_closed') into r2;
+  r := r || case when r2 = 'deadline_rejected,rejected,closed,1' then 'T58 ok close notified' else 'T58 FAIL ' || coalesce(r2, 'null') end || E'\n';
+  begin perform pg_temp.as_user(b); perform public.close_project(p5);
+    r := r || 'T59 FAIL non-owner closed' || E'\n';
+  exception when others then r := r || 'T59 ok non-owner cannot close: ' || sqlstate || E'\n'; end; reset role;
+  -- 마감일 경과 자동 마감(pg_cron이 부르는 함수)
+  update public.projects set recruit_start_at = now() - interval '2 days', recruit_end_at = now() - interval '1 day' where id = p5;
+  insert into public.applications (project_id, freelancer_id, cover_letter, proposed_amount, proposed_days) values (p5, c, 'C5', 160, 6);
+  perform workflow.close_expired();
+  select (select status from public.applications where project_id = p5 and freelancer_id = c) || ',' ||
+         (select status from public.projects where id = p5) || ',' ||
+         (select count(*) from public.notifications where project_id = p5 and user_id = c and type = 'project_closed') into r2;
+  r := r || case when r2 = 'deadline_rejected,closed,1' then 'T60 ok expired closed' else 'T60 FAIL ' || coalesce(r2, 'null') end || E'\n';
+  begin perform pg_temp.as_user(a); perform workflow.close_expired();
+    r := r || 'T61 FAIL user ran close_expired' || E'\n';
+  exception when others then r := r || 'T61 ok close_expired system only: ' || sqlstate || E'\n'; end; reset role;
   raise exception 'done';
 exception when others then
-  raise exception 'RESULT_B%', E'\n' || (select coalesce(string_agg(l, E'\n'),'') from regexp_split_to_table(r, E'\n') l where l ~ 'FAIL|T39|T4') || E'\nlines=' || (select count(*) from regexp_split_to_table(r, E'\n') l where l <> '') || 'last error: ' || sqlstate || ' ' || sqlerrm;
+  raise exception 'RESULT_B%', E'\n' || (select coalesce(string_agg(l, E'\n'),'') from regexp_split_to_table(r, E'\n') l where l ~ 'FAIL|T5|T6') || E'\nlines=' || (select count(*) from regexp_split_to_table(r, E'\n') l where l <> '') || 'last error: ' || sqlstate || ' ' || sqlerrm;
 end $t$;
 
 

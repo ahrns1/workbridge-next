@@ -44,6 +44,13 @@ export function isEditableStatus(status: ProjectStatus): boolean {
   return status === "recruiting" || status === "closed";
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// 주소와 폼에서 받은 id가 uuid 형식인지 본다. 틀린 값은 DB에 보내지 않는다.
+export function isUuid(v: string): boolean {
+  return UUID_RE.test(v);
+}
+
 export const PAGE_SIZE = 10;
 export const MANWON = 10_000;
 export const BUDGET_MAX_MANWON = 200_000; // 20억 원. DB integer 범위 안.
