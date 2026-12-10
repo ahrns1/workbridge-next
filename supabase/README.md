@@ -2,7 +2,7 @@
 
 - 서버: Supabase 프로젝트 `workbridge` (`fwjpgvivgiwwhdumkanw`). 예비 제출안 `workbridge-app`과 같은 서버를 쓴다. 새 서버는 만들지 않았다.
 - 예비 제출안의 표(`app_state`, `state_signal`, `orders`)는 `20261209000001_app_state_orders.sql`이 만든다. 이 파일은 원격 마이그레이션 기록과 맞추려고 그대로 복사해 두었다. 새 앱은 이 표를 쓰지 않는다.
-- 새 앱의 표 8개와 정책은 `migrations/20261211000001~3`, 프로필 이미지 버킷은 `20261211000004`, 프로필 형식 제약과 프로젝트 잠금 보강은 `20261211000005`다.
+- 새 앱의 표 8개와 정책은 `migrations/20261211000001~3`, 프로필 이미지 버킷은 `20261211000004`, 프로필 형식 제약과 프로젝트 잠금 보강은 `20261211000005`, 잠금 조건 수정은 `20261211000006`이다.
 
 ## ERD
 
@@ -48,7 +48,7 @@ erDiagram
 
 - 반영: `npx supabase db push --remote` (원격 변경은 `--yes`가 필요하다. 먼저 `--dry-run`으로 대상 파일을 본다)
 - 기록 확인: `npx supabase migration list --remote`
-- RLS 시험: `npx supabase db query --remote --yes -f supabase/tests/rls_check.sql`. 결과에 FAIL 줄이 없고 `lines=37`이면 통과다. 시험 데이터는 모두 되돌린다.
+- RLS 시험: `npx supabase db query --remote --yes -f supabase/tests/rls_check.sql`. 결과에 FAIL 줄이 없고 `lines=38`이면 통과다. 시험 데이터는 모두 되돌린다.
 - 보안 점검: `npx supabase db advisors --remote`
 
 ## Storage
@@ -79,3 +79,4 @@ erDiagram
 - 2026-12-11: 표 8개, 정책 16개, `profiles` 자동 생성 트리거 반영. 기존 계정 6개의 `profiles` 행을 만들었다(역할은 비어 있음). RLS 시험 34개 통과. 보안 점검기 경고 중 새로 생긴 것은 0건이다. 남은 경고 3건은 이전부터 있던 것이다(`rls_auto_enable` 함수 2건, 유출 비밀번호 차단 설정 1건).
 - 2026-12-11 비판적 사고 검수 반영: 브라우저가 REST로 profiles를 직접 고쳐도 피하지 못하게 형식 제약을 더했다(이미지와 웹 주소 https 형식, 사업 분야와 활동 분야 목록, 기술 스택 20개 이하). 지원자가 생기면 모집 시작일도 잠그고, 계약 단계에서는 프로젝트 내용을 고치지 못한다. 시험 37개 통과.
 - 미룬 것: 가입 확인 메일을 다른 기기나 브라우저에서 열면 로그인이 끝나지 않는다(PKCE). 메일 템플릿을 token_hash 방식으로 바꾸고 `/auth/confirm`을 만들어야 한다. 같은 이메일 계정 연결의 계정 탈취 실험도 남았다.
+- 2026-12-11 자동 보안 검토 반영: security definer 함수 안의 `current_user`는 함수 소유자라서 "계약 뒤 내용 잠금"이 걸리지 않았다(고치기 전 T38 실패로 확인). 호출자 역할을 JWT claims에서 읽게 고쳤다(`20261211000006`). 시험 38개 통과.
