@@ -19,10 +19,12 @@ async function HeaderMenu() {
     );
   }
   const supabase = await createClient();
+  const { data: me } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
   const { count } = await supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null);
   const unread = count ?? 0;
   return (
     <nav className="flex items-center gap-4" aria-label="내 메뉴">
+      {me?.role === "client" && <Link className={link} href="/projects/new">프로젝트 등록</Link>}
       <Link className={link} href="/me/projects">내 프로젝트</Link>
       <Link className={link} href="/notifications" aria-label={unread ? `알림, 읽지 않음 ${unread}개` : "알림"}>
         알림{unread > 0 && <span className="ml-1 rounded-full bg-destructive px-1.5 text-xs text-white">{unread}</span>}

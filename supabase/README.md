@@ -2,7 +2,7 @@
 
 - 서버: Supabase 프로젝트 `workbridge` (`fwjpgvivgiwwhdumkanw`). 예비 제출안 `workbridge-app`과 같은 서버를 쓴다. 새 서버는 만들지 않았다.
 - 예비 제출안의 표(`app_state`, `state_signal`, `orders`)는 `20261209000001_app_state_orders.sql`이 만든다. 이 파일은 원격 마이그레이션 기록과 맞추려고 그대로 복사해 두었다. 새 앱은 이 표를 쓰지 않는다.
-- 새 앱의 표 8개와 정책은 `migrations/20261211000001~3`, 프로필 이미지 버킷은 `20261211000004`, 프로필 형식 제약과 프로젝트 잠금 보강은 `20261211000005`, 잠금 조건 수정은 `20261211000006`이다.
+- 새 앱의 표 8개와 정책은 `migrations/20261211000001~3`, 프로필 이미지 버킷은 `20261211000004`, 프로필 형식 제약과 프로젝트 잠금 보강은 `20261211000005`, 잠금 조건 수정은 `20261211000006`이다. 목록 뷰 `project_list`, 프로젝트 형식 제약, 지원자 수 함수는 `20261211000007`~`20261211000009`이다.
 
 ## ERD
 
@@ -31,6 +31,14 @@ erDiagram
 | contracts | status | `amount_proposed`, `amount_declined`, `awaiting_signature`, `awaiting_payment`, `in_progress`, `delivery_requested`, `completed`, `cancelled` |
 | payments | status, escrow_status | `ready`, `done`, `failed`, `cancelled` / `none`, `held`, `released`, `refunded` |
 
+## 목록 뷰 `project_list` (RFP 3.2.2, 3.2.3)
+
+- 화면의 목록, 상세, 추천은 `projects` 대신 이 뷰를 읽는다. `security_invoker`라서 `projects`의 RLS가 그대로 걸린다(삭제된 행은 등록한 의뢰인만 본다).
+- `phase`: 외부에 보이는 모집 단계다. 상태 열은 바꾸지 않고 현재 시각으로 계산한다. `upcoming`(모집 시작일 전), `open`(시작일부터 마감일 23:59:59 전까지, 지원 정책과 같은 경계), `closed`(그 밖, 거래 단계와 취소 포함). 거래 단계 이름은 화면이 등록한 의뢰인에게만 보인다.
+- `applicant_count`: `pubcalc.project_applicant_count()`가 센다. 지원서 내용과 지원자 신원은 주지 않는다. 삭제된 프로젝트는 null이다. `pubcalc`는 이 함수 하나만 담는 스키마다. API 노출 스키마(`public`, `graphql_public`)가 아니라 `/rest/v1/rpc`로 부를 수 없다. anon은 `private`를 쓰지 못한다(앞으로 만들 private 함수도 anon에게 열리지 않는다).
+- `client_name`: 의뢰인 이름(`profiles.name`, 원래 누구나 읽는 열).
+- 형식 제약: 카테고리는 `src/lib/options.ts` `CATEGORIES` 4개 안, 기술 스택은 1~20개.
+
 ## 권한 요약 (RLS와 열 권한)
 
 | 표 | 읽기 | 쓰기 (브라우저) |
@@ -48,7 +56,7 @@ erDiagram
 
 - 반영: `npx supabase db push --remote` (원격 변경은 `--yes`가 필요하다. 먼저 `--dry-run`으로 대상 파일을 본다)
 - 기록 확인: `npx supabase migration list --remote`
-- RLS 시험: `npx supabase db query --remote --yes -f supabase/tests/rls_check.sql`. 결과에 FAIL 줄이 없고 `lines=38`이면 통과다. 시험 데이터는 모두 되돌린다.
+- RLS 시험: `npx supabase db query --remote --yes -f supabase/tests/rls_check.sql`. 결과에 FAIL 줄이 없고 `lines=47`이면 통과다. 시험 데이터는 모두 되돌린다.
 - 보안 점검: `npx supabase db advisors --remote`
 
 ## Storage
@@ -80,3 +88,5 @@ erDiagram
 - 2026-12-11 비판적 사고 검수 반영: 브라우저가 REST로 profiles를 직접 고쳐도 피하지 못하게 형식 제약을 더했다(이미지와 웹 주소 https 형식, 사업 분야와 활동 분야 목록, 기술 스택 20개 이하). 지원자가 생기면 모집 시작일도 잠그고, 계약 단계에서는 프로젝트 내용을 고치지 못한다. 시험 37개 통과.
 - 미룬 것: 가입 확인 메일을 다른 기기나 브라우저에서 열면 로그인이 끝나지 않는다(PKCE). 메일 템플릿을 token_hash 방식으로 바꾸고 `/auth/confirm`을 만들어야 한다. 같은 이메일 계정 연결의 계정 탈취 실험도 남았다.
 - 2026-12-11 자동 보안 검토 반영: security definer 함수 안의 `current_user`는 함수 소유자라서 "계약 뒤 내용 잠금"이 걸리지 않았다(고치기 전 T38 실패로 확인). 호출자 역할을 JWT claims에서 읽게 고쳤다(`20261211000006`). 시험 38개 통과.
+- 2026-12-11 D2 오전: 목록 뷰, 지원자 수 함수(처음 public에 두었다가 보안 점검기 경고 2건이 나와 private로 옮김), 카테고리와 기술 스택 제약. 시험 46개 통과(T39~T46 추가, 기존 시험 데이터의 카테고리 `web`을 목록 안 값으로 바꿈). 보안 점검기 경고는 이전부터 있던 3건뿐이다.
+- 2026-12-11 비판적 사고 검수 반영: anon에게 `private` 사용 권한을 주면 앞으로 만들 private 함수가 PUBLIC 기본 권한으로 anon에게 열린다. 스키마별 기본 권한으로는 막을 수 없어(되돌림 시험 T47 실패로 확인) 함수를 `pubcalc`로 옮기고 anon의 `private` 권한을 뺐다(`20261211000009`). 시험 47개 통과.

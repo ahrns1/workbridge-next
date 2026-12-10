@@ -1,28 +1,46 @@
-// 임시 첫 화면(D1 M0 확인용). 홈 화면은 M2에서 만든다.
-// Next.js 16(cacheComponents): 쿠키처럼 요청마다 다른 값은 Suspense 안에서 읽는다.
+// 홈: 진입 경로 두 개(메인 검색창, 카테고리 버튼)와 지금 모집 중인 프로젝트(RFP 3.2.2).
+// 세 번째 진입 경로는 헤더의 "프로젝트 찾기"다.
 import { Suspense } from "react";
-import { createClient } from "@/lib/supabase/server";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import Link from "next/link";
+import { CATEGORIES } from "@/lib/options";
+import { parseProjectQuery } from "@/lib/projects";
+import { searchProjects } from "@/lib/project-query";
+import { ProjectCard } from "@/components/project-card";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
-async function SessionBadge() {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  const email = (data?.claims?.email as string | undefined) ?? null;
-  return <Badge variant="secondary" data-testid="session-badge">{email ? `로그인: ${email}` : "로그인 전"}</Badge>;
+async function OpenProjects() {
+  const { rows, total } = await searchProjects({ ...parseProjectQuery({}), phase: "open" });
+  if (rows.length === 0) {
+    return <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">지금 모집 중인 프로젝트가 없습니다.</p>;
+  }
+  return (
+    <>
+      <ul className="flex flex-col gap-3">{rows.slice(0, 5).map((p) => <ProjectCard key={p.id} p={p} />)}</ul>
+      {total > 5 && <Link href="/projects?phase=open" className={buttonVariants({ variant: "outline" })}>모집 중인 프로젝트 {total}개 모두 보기</Link>}
+    </>
+  );
 }
 
 export default function Home() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-6 py-16">
-      <h1 className="text-3xl font-bold text-foreground">워크브릿지</h1>
-      <p className="text-muted-foreground">의뢰인과 프리랜서를 안전하게 연결하는 외주 매칭 플랫폼</p>
-      <div className="flex items-center gap-2">
-        <Suspense fallback={<Badge variant="outline">확인 중</Badge>}>
-          <SessionBadge />
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-10">
+      <form action="/projects" method="get" role="search" className="flex gap-2">
+        <label htmlFor="home-q" className="sr-only">프로젝트 검색</label>
+        <Input id="home-q" name="q" placeholder="찾는 일 (예: 로고, 랜딩 페이지)" maxLength={50} className="h-11" />
+        <Button type="submit" className="h-11">검색</Button>
+      </form>
+      <nav aria-label="카테고리" className="flex flex-wrap gap-2">
+        {CATEGORIES.map((c) => (
+          <Link key={c} href={`/projects?category=${encodeURIComponent(c)}`} className={buttonVariants({ variant: "outline", size: "sm" })}>{c}</Link>
+        ))}
+      </nav>
+      <section aria-labelledby="open" className="flex flex-col gap-3">
+        <h2 id="open" className="text-lg font-semibold">지금 모집 중</h2>
+        <Suspense fallback={<p className="text-sm text-muted-foreground">불러오는 중</p>}>
+          <OpenProjects />
         </Suspense>
-      </div>
-      <div><Button>프로젝트 찾기</Button></div>
+      </section>
     </main>
   );
 }
