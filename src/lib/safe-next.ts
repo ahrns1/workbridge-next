@@ -7,7 +7,10 @@ export function safeNext(value: string | null | undefined, fallback = "/"): stri
     const base = "http://localhost";
     const u = new URL(value, base);
     if (u.origin !== base) return fallback;
-    return u.pathname + u.search + u.hash;
+    // "/.//evil.com"처럼 풀린 뒤에 "//"로 시작하는 경우도 막는다.
+    const out = u.pathname + u.search + u.hash;
+    if (out.startsWith("//") || out.startsWith("/\\")) return fallback;
+    return out;
   } catch {
     return fallback;
   }
