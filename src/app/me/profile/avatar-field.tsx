@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Label } from "@/components/ui/label";
+import { safeImageUrl } from "@/lib/image";
 
 const TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 
@@ -32,9 +33,9 @@ export function AvatarField({ userId, initialUrl }: { userId: string; initialUrl
     <div className="flex flex-col gap-2">
       <Label htmlFor="avatar">프로필 이미지</Label>
       <div className="flex items-center gap-4">
-        {url ? (
+        {safeImageUrl(url) ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={url} alt="프로필 이미지 미리 보기" className="size-16 rounded-full border border-border object-cover" />
+          <img src={safeImageUrl(url)!} alt="프로필 이미지 미리 보기" className="size-16 rounded-full border border-border object-cover" />
         ) : (
           <div className="size-16 rounded-full border border-dashed border-border" aria-hidden />
         )}

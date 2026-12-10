@@ -18,8 +18,10 @@ export async function chooseRole(formData: FormData): Promise<void> {
   const profile = await getProfile(user.id);
   if (!profile?.role) {
     const supabase = await createClient();
-    const { error } = await supabase.from("profiles").update({ role }).eq("id", user.id).is("role", null);
+    const { data, error } = await supabase.from("profiles").update({ role }).eq("id", user.id).is("role", null).select("role");
     if (error) redirect(`/onboarding/role?next=${encodeURIComponent(next)}&error=1`);
+    // 다른 탭에서 먼저 정했으면 0행이다. 이미 정한 역할로 프로필 화면에 간다.
+    if (!data?.length) redirect(`/me/profile?next=${encodeURIComponent(next)}&already=1`);
   }
   // 역할을 고른 뒤 프로필 입력으로 유도하고, 저장하면 원래 가려던 곳(next)으로 돌아간다.
   redirect(`/me/profile?next=${encodeURIComponent(next)}&first=1`);
@@ -54,7 +56,8 @@ export async function saveProfile(_prev: FormState, formData: FormData): Promise
   if (!name) return { error: "이름을 입력해 주세요." };
   const avatar = text(formData, "avatar_url", 500);
   const avatarPrefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/${user.id}/`;
-  if (avatar && !(avatar.startsWith(avatarPrefix) && !avatar.slice(avatarPrefix.length).includes("/"))) {
+  const ownUpload = !!avatar && avatar.startsWith(avatarPrefix) && !avatar.slice(avatarPrefix.length).includes("/");
+  if (avatar && avatar !== profile.avatar_url && !ownUpload) {
     return { error: "프로필 이미지 주소가 올바르지 않습니다. 이미지를 다시 올려 주세요." };
   }
   const update: Record<string, unknown> = { name, bio: text(formData, "bio", 2000), avatar_url: avatar };

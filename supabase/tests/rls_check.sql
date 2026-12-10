@@ -1,10 +1,9 @@
--- 다른 계정 RLS 시험 (RFP 8.1-2). 34개 항목.
+-- 다른 계정 RLS 시험 (RFP 8.1-2). 37개 항목.
 -- 실행: npx supabase db query --remote --yes -f supabase/tests/rls_check.sql
 -- auth.users의 앞 세 계정을 A(의뢰인), B, C(프리랜서)로 쓴다. 계정은 3개 이상 있어야 한다.
 -- 모든 변경은 트랜잭션 안에서 하고, 끝에 결과를 오류(RESULT_B)로 내보내 전부 되돌린다. 서버에 남는 것은 없다.
--- 판정: 결과에 FAIL 줄이 없고 lines=34이면 통과다.
+-- 판정: 결과에 FAIL 줄이 없고 lines=37이면 통과다.
 begin;
--- RLS 시험. 끝에서 결과를 오류로 내보내 전체를 되돌린다.
 create or replace function pg_temp.as_user(uid uuid) returns void language plpgsql as $f$
 begin
   if uid is null then
@@ -128,8 +127,20 @@ begin
     r := r || 'T33 FAIL review editable' || E'\n';
   exception when others then r := r || 'T33 ok review not editable: ' || sqlstate || E'\n'; end; reset role;
   perform pg_temp.as_user(null); select count(*) into n from public.reviews; reset role; r := r || 'T34 anon sees reviews=' || n || ' (1)' || E'\n';
+
+  begin perform pg_temp.as_user(a); update public.profiles set avatar_url = 'data:image/png;base64,AAAA' where id = a;
+    r := r || 'T35 FAIL data avatar' || E'\n';
+  exception when others then r := r || 'T35 ok data avatar blocked: ' || sqlstate || E'\n'; end; reset role;
+  begin perform pg_temp.as_user(a); update public.profiles set business_field = '해킹' where id = a;
+    r := r || 'T36 FAIL field outside list' || E'\n';
+  exception when others then r := r || 'T36 ok field list enforced: ' || sqlstate || E'\n'; end; reset role;
+  begin perform pg_temp.as_user(a); update public.projects set recruit_start_at = now() - interval '1 day' where id = p;
+    r := r || 'T37 FAIL start changed after apply' || E'\n';
+  exception when others then r := r || 'T37 ok start locked: ' || sqlstate || E'\n'; end; reset role;
   raise exception 'done';
 exception when others then
-  raise exception 'RESULT_B%', E'\n' || (select coalesce(string_agg(l, E'\n'),'') from regexp_split_to_table(r, E'\n') l where l ~ 'FAIL|T3[2-4]') || E'\nlines=' || (select count(*) from regexp_split_to_table(r, E'\n') l where l <> '') || 'last error: ' || sqlstate || ' ' || sqlerrm;
+  raise exception 'RESULT_B%', E'\n' || (select coalesce(string_agg(l, E'\n'),'') from regexp_split_to_table(r, E'\n') l where l ~ 'FAIL|T3[2-7]') || E'\nlines=' || (select count(*) from regexp_split_to_table(r, E'\n') l where l <> '') || 'last error: ' || sqlstate || ' ' || sqlerrm;
 end $t$;
+
+
 rollback;

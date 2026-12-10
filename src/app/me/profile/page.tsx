@@ -13,7 +13,8 @@ async function ProfileBody({ searchParams }: { searchParams: PageProps<"/me/prof
   const user = await requireUser(self);
   const profile = await getProfile(user.id);
   if (!profile?.role) redirect(`/onboarding/role?next=${encodeURIComponent(next || "/me/profile")}`);
-  const guide = sp.required ? "이 작업을 하려면 프로필의 필수 항목을 먼저 채워 주세요. 저장하면 하던 작업으로 돌아갑니다."
+  const guide = sp.already ? "역할이 이미 정해져 있습니다. 역할은 바꿀 수 없습니다."
+    : sp.required ? "이 작업을 하려면 프로필의 필수 항목을 먼저 채워 주세요. 저장하면 하던 작업으로 돌아갑니다."
     : sp.first ? "프로필을 채우면 프로젝트 등록과 지원을 바로 할 수 있습니다." : null;
   return (
     <>
