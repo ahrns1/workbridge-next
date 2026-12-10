@@ -66,7 +66,7 @@ erDiagram
 |---|---|---|
 | 공개 가입 (`enable_signup`) | 켬 | 2026-12-11 사용자 결정 1 "가"로 켰다. 예비 제출안에도 같이 적용된다 |
 | 이메일 확인 (`email.enable_confirmations`) | 켬 | 확인 메일 링크를 눌러야 로그인된다 |
-| 메일 발송 | Supabase 기본 발송 | 팀 구성원 주소에만, 시간당 2통(공식 문서). 다른 주소로 가입하면 "Email address not authorized." 오류가 난다 |
+| 메일 발송 | Gmail SMTP(2026-12-11 사용자가 대시보드에 입력) | 발송 한도 시간당 10통(`email_sent: 10`, `config pull`로 확인). SMTP 항목은 `config pull` 결과에 나오지 않는다. 연결 증거는 새 이메일 계정의 확인 메일 수신이다. 앱 비밀번호는 저장소에 없다 |
 | Google 로그인 | 켬 | Client ID는 `config.jsonc`에 있다. Secret은 대시보드에만 있고 저장소에 없다 |
 | Site URL | `http://localhost:3000` | 새 앱은 가입과 로그인 때 돌아올 주소를 직접 넘기므로 이 값에 기대지 않는다 |
 | Redirect URLs | `https://workbridge-next.vercel.app/**`, `http://localhost:3000/**` | |
