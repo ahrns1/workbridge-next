@@ -51,6 +51,20 @@ erDiagram
 - RLS 시험: `npx supabase db query --remote --yes -f supabase/tests/rls_check.sql`. 결과에 FAIL 줄이 없고 `lines=34`이면 통과다. 시험 데이터는 모두 되돌린다.
 - 보안 점검: `npx supabase db advisors --remote`
 
+## 인증 설정 (RFP 3.1.1 기록, 2026-12-11 `config pull`로 확인)
+
+| 항목 | 값 | 비고 |
+|---|---|---|
+| 공개 가입 (`enable_signup`) | 켬 | 2026-12-11 사용자 결정 1 "가"로 켰다. 예비 제출안에도 같이 적용된다 |
+| 이메일 확인 (`email.enable_confirmations`) | 켬 | 확인 메일 링크를 눌러야 로그인된다 |
+| 메일 발송 | Supabase 기본 발송 | 팀 구성원 주소에만, 시간당 2통(공식 문서). 다른 주소로 가입하면 "Email address not authorized." 오류가 난다 |
+| Google 로그인 | 켬 | Client ID는 `config.jsonc`에 있다. Secret은 대시보드에만 있고 저장소에 없다 |
+| Site URL | `http://localhost:3000` | 새 앱은 가입과 로그인 때 돌아올 주소를 직접 넘기므로 이 값에 기대지 않는다 |
+| Redirect URLs | `https://workbridge-next.vercel.app/**`, `http://localhost:3000/**` | |
+| 같은 이메일 계정 연결 | Supabase 기본(확인된 이메일끼리 자동 연결) | 이메일 확인을 켠 상태라 확인 안 된 이메일 계정이 Google 계정과 합쳐지지 않는다. 계정 탈취 시험은 남은 일이다 |
+
+- `config.jsonc`는 원격 설정을 `npx supabase config pull`로 받은 것이다. 설정을 바꿀 때는 `config push`(원격 변경, `--yes` 필요) 전에 `--yes` 없이 실행해 차이 목록을 먼저 본다.
+
 ## 기록
 
 - 2026-12-11: 표 8개, 정책 16개, `profiles` 자동 생성 트리거 반영. 기존 계정 6개의 `profiles` 행을 만들었다(역할은 비어 있음). RLS 시험 34개 통과. 보안 점검기 경고 중 새로 생긴 것은 0건이다. 남은 경고 3건은 이전부터 있던 것이다(`rls_auto_enable` 함수 2건, 유출 비밀번호 차단 설정 1건).

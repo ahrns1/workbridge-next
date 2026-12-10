@@ -49,6 +49,8 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
   });
   if (error) {
     if (error.code === "signup_disabled") return { error: "지금은 새 가입을 받지 않습니다. 운영자에게 문의해 주세요." };
+    if (/not authorized/i.test(error.message))
+      return { error: "이 이메일로는 확인 메일을 보낼 수 없습니다. Google로 가입하거나 운영자에게 문의해 주세요." };
     if (error.code === "weak_password") return { error: "비밀번호가 너무 약합니다. 더 길고 다양한 문자로 정해 주세요." };
     return { error: `가입하지 못했습니다. (${error.message})` };
   }
