@@ -17,7 +17,10 @@ export async function createClient() {
           // Server Component에서는 쿠키를 쓸 수 없다. 세션 갱신은 src/proxy.ts가 한다.
           try {
             cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
-          } catch {}
+          } catch (error) {
+            // Route Handler와 Server Action에서는 쓰기가 되어야 한다. 실패를 개발 중에 보이게 한다.
+            if (process.env.NODE_ENV !== "production") console.warn("[supabase] cookie set skipped", error);
+          }
         },
       },
     },
