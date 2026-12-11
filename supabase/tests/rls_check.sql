@@ -1,8 +1,8 @@
--- 다른 계정 RLS 시험 (RFP 8.1-2)와 지원 처리 시험 (RFP 3.2.4, 3.3). 61개 항목.
+-- 다른 계정 RLS 시험 (RFP 8.1-2)와 지원 처리 시험 (RFP 3.2.4, 3.3). 63개 항목.
 -- 실행: npx supabase db query --remote --yes -f supabase/tests/rls_check.sql
 -- auth.users의 앞 세 계정을 A(의뢰인), B, C(프리랜서)로 쓴다. 계정은 3개 이상 있어야 한다.
 -- 모든 변경은 트랜잭션 안에서 하고, 끝에 결과를 오류(RESULT_B)로 내보내 전부 되돌린다. 서버에 남는 것은 없다.
--- 판정: 결과에 FAIL 줄이 없고 lines=61이면 통과다.
+-- 판정: 결과에 FAIL 줄이 없고 lines=63이면 통과다.
 begin;
 create or replace function pg_temp.as_user(uid uuid) returns void language plpgsql as $f$
 begin
@@ -18,7 +18,7 @@ end $f$;
 do $t$
 declare
   a uuid; b uuid; c uuid; p uuid; q uuid; q2 uuid; ct uuid; r text := ''; r2 text; n int;
-  p3 uuid; p4 uuid; p5 uuid; x uuid;
+  p3 uuid; p4 uuid; p5 uuid; p6 uuid; x uuid;
 begin
   select id into a from auth.users order by created_at, id limit 1;
   select id into b from auth.users order by created_at, id offset 1 limit 1;
@@ -243,8 +243,13 @@ begin
     r := r || 'T59 FAIL non-owner closed' || E'\n';
   exception when others then r := r || 'T59 ok non-owner cannot close: ' || sqlstate || E'\n'; end; reset role;
   -- 마감일 경과 자동 마감(pg_cron이 부르는 함수)
-  update public.projects set recruit_start_at = now() - interval '2 days', recruit_end_at = now() - interval '1 day' where id = p5;
+  -- 지원을 먼저 넣고, 지원 뒤 일정 잠금 트리거를 이 트랜잭션 안에서만 끄고 마감일을 과거로 옮긴다.
+  perform pg_temp.as_user(c);
   insert into public.applications (project_id, freelancer_id, cover_letter, proposed_amount, proposed_days) values (p5, c, 'C5', 160, 6);
+  reset role;
+  alter table public.projects disable trigger projects_guard_update;
+  update public.projects set recruit_start_at = now() - interval '2 days', recruit_end_at = now() - interval '1 day' where id = p5;
+  alter table public.projects enable trigger projects_guard_update;
   perform workflow.close_expired();
   select (select status from public.applications where project_id = p5 and freelancer_id = c) || ',' ||
          (select status from public.projects where id = p5) || ',' ||
@@ -253,6 +258,24 @@ begin
   begin perform pg_temp.as_user(a); perform workflow.close_expired();
     r := r || 'T61 FAIL user ran close_expired' || E'\n';
   exception when others then r := r || 'T61 ok close_expired system only: ' || sqlstate || E'\n'; end; reset role;
+  -- 마이그레이션 11: insert 전 재검사, 소프트 삭제 때 대기 지원 마감
+  begin
+    insert into public.applications (project_id, freelancer_id, cover_letter, proposed_amount, proposed_days) values (p3, a, 'late', 1, 1);
+    r := r || 'T62 FAIL insert into contract_pending project' || E'\n';
+  exception when others then
+    r := r || case when sqlerrm like '%not recruiting%' then 'T62 ok trigger rechecks project: ' || sqlstate else 'T62 FAIL other error ' || sqlerrm end || E'\n';
+  end;
+  perform pg_temp.as_user(a);
+  insert into public.projects (client_id, title, description, category, skills, budget_min, budget_max, duration_days, recruit_end_at)
+  values (a, '처리6', '설명', '웹 개발', array['React'], 100, 200, 10, now() + interval '7 days') returning id into p6;
+  reset role;
+  perform pg_temp.as_user(b);
+  insert into public.applications (project_id, freelancer_id, cover_letter, proposed_amount, proposed_days) values (p6, b, 'B6', 150, 5);
+  reset role;
+  perform pg_temp.as_user(a); update public.projects set deleted_at = now() where id = p6; reset role;
+  select (select status from public.applications where project_id = p6 and freelancer_id = b) || ',' ||
+         (select count(*) from public.notifications where project_id = p6 and user_id = b and type = 'project_closed') into r2;
+  r := r || case when r2 = 'deadline_rejected,1' then 'T63 ok soft delete closes pending' else 'T63 FAIL ' || coalesce(r2, 'null') end || E'\n';
   raise exception 'done';
 exception when others then
   raise exception 'RESULT_B%', E'\n' || (select coalesce(string_agg(l, E'\n'),'') from regexp_split_to_table(r, E'\n') l where l ~ 'FAIL|T5|T6') || E'\nlines=' || (select count(*) from regexp_split_to_table(r, E'\n') l where l <> '') || 'last error: ' || sqlstate || ' ' || sqlerrm;

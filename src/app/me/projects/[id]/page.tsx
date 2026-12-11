@@ -75,6 +75,9 @@ async function Manage({ params, searchParams }: {
       <section aria-labelledby="apps" className="flex flex-col gap-3">
         <h2 id="apps" className="text-lg font-semibold">지원자</h2>
         <p aria-live="polite" className="text-sm text-muted-foreground">지원 {apps.length}건 · 대기 {pendingCount}건</p>
+        {p.status === "recruiting" && (
+          <p className="text-sm text-muted-foreground">수락과 거절은 모집 마감일({formatDate(p.recruit_end_at)}) 전까지 할 수 있습니다. 마감일이 지나면 대기 중인 지원은 자동으로 거절됩니다.</p>
+        )}
         {error && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">지원자를 불러오지 못했습니다.</p>}
         {!canDecide && pendingCount > 0 && (
           <p className="rounded-lg border border-border p-3 text-sm text-muted-foreground">모집 기간이 아니라 지금은 수락하거나 거절할 수 없습니다.</p>
