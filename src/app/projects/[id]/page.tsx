@@ -11,6 +11,7 @@ import { recommendProjects } from "@/lib/project-query";
 import { PhaseBadge, ProjectCard } from "@/components/project-card";
 import { buttonVariants } from "@/components/ui/button";
 import { DeleteProjectButton } from "./delete-button";
+import { toggleBookmark } from "@/app/actions/bookmark";
 
 export const metadata = { title: "프로젝트 | 워크브릿지" };
 
@@ -63,6 +64,24 @@ async function ApplyArea({ p, userId }: { p: ProjectRow; userId: string | null }
   return <Link href={`/projects/${p.id}/apply`} className={buttonVariants({ size: "lg" })}>지원하기</Link>;
 }
 
+// 북마크 토글(RFP 3.4.1). 비로그인은 로그인 뒤 이 상세로 돌아온다.
+async function BookmarkToggle({ projectId, userId }: { projectId: string; userId: string | null }) {
+  const cls = buttonVariants({ variant: "outline", size: "sm" });
+  if (!userId) {
+    return <Link href={`/login?next=${encodeURIComponent(`/projects/${projectId}`)}`} className={cls}>북마크</Link>;
+  }
+  const supabase = await createClient();
+  const { data } = await supabase.from("bookmarks").select("project_id").eq("user_id", userId).eq("project_id", projectId).maybeSingle();
+  const on = !!data;
+  return (
+    <form action={toggleBookmark}>
+      <input type="hidden" name="project_id" value={projectId} />
+      <input type="hidden" name="next" value={`/projects/${projectId}`} />
+      <button type="submit" className={cls} aria-pressed={on}>{on ? "북마크 해제" : "북마크"}</button>
+    </form>
+  );
+}
+
 async function Detail({ params, searchParams }: {
   params: PageProps<"/projects/[id]">["params"];
   searchParams: PageProps<"/projects/[id]">["searchParams"];
@@ -97,7 +116,10 @@ async function Detail({ params, searchParams }: {
             {deal && <span className="rounded-md border border-border px-2 py-0.5 text-xs">거래 단계: {deal}</span>}
             <span>{p.category}</span>
           </div>
-          <h1 className="text-2xl font-bold">{p.title}</h1>
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="text-2xl font-bold">{p.title}</h1>
+            <BookmarkToggle projectId={p.id} userId={user?.id ?? null} />
+          </div>
           <p className="text-sm text-muted-foreground">의뢰인 {p.client_name || "이름 없음"}</p>
         </header>
         <dl className="grid grid-cols-2 gap-3 rounded-xl border border-border p-4 text-sm sm:grid-cols-4">
@@ -115,10 +137,11 @@ async function Detail({ params, searchParams }: {
           <ul className="flex flex-wrap gap-1">{p.skills.map((s) => <li key={s} className="rounded-md bg-muted px-2 py-0.5 text-sm">{s}</li>)}</ul>
         </section>
         {!isOwner && <ApplyArea p={p} userId={user?.id ?? null} />}
-        {editable && (
+        {isOwner && (
           <div className="flex gap-2">
-            <Link href={`/projects/${p.id}/edit`} className={buttonVariants({ variant: "outline", size: "sm" })}>수정</Link>
-            <DeleteProjectButton id={p.id} />
+            <Link href={`/me/projects/${p.id}`} className={buttonVariants({ size: "sm" })}>지원자 관리</Link>
+            {editable && <Link href={`/projects/${p.id}/edit`} className={buttonVariants({ variant: "outline", size: "sm" })}>수정</Link>}
+            {editable && <DeleteProjectButton id={p.id} />}
           </div>
         )}
       </article>
