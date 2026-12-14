@@ -55,7 +55,27 @@ erDiagram
 - 잠금: 프로젝트 행을 먼저 잠그고(`for update`) 지원 행을 잠근다. 같은 프로젝트에 수락 두 개가 동시에 와도 하나만 성공한다. 지원 insert는 같은 행을 `for share`로 기다린다. 두 세션 동시 실행 시험은 하지 않았다(설계와 순차 시험으로만 확인).
 - 자동 마감은 프로젝트마다 예외를 따로 잡는다. 한 프로젝트가 실패해도 나머지는 마감되고, 실패는 경고 로그에 남는다.
 - 수락과 거절은 모집 마감일 전에만 된다(RFP "마감되면 미처리 지원 일괄 거절"). 지원자 관리 화면에 안내한다.
-- 계약 행과 합의 금액은 D3(RFP 3.5)에서 만든다. 지금 수락은 프로젝트를 계약 대기로만 바꾼다.
+- 수락은 프로젝트를 계약 대기로 바꾸고 계약 행을 만든다(`20261214000001`).
+
+## 계약, 결제, 에스크로, 리뷰 (RFP 3.6, 3.7, `20261214000001`)
+
+| 함수 | 누가 | 하는 일 |
+|---|---|---|
+| `decide_application` 수락 | 의뢰인 | 계약 행을 만든다(`amount_proposed`, 금액 비어 있음) |
+| `propose_amount(계약, 금액, 기간)` | 의뢰인 | 합의 금액(1만 원 이상)과 기간을 제시한다. 답 전에는 다시 제시할 수 있다 |
+| `respond_amount(계약, 동의)` | 프리랜서 | 동의: `awaiting_signature`. 거부: 계약 `amount_declined`, 지원 `rejected`, 프로젝트 `recruiting` |
+| `sign_contract(계약)` | 양측 | 서명 시각 1회. 둘 다 서명하면 `awaiting_payment` |
+| `cancel_contract(계약)` | 의뢰인 | 서명 완료 전만. 계약과 프로젝트 `cancelled` |
+| `prepare_payment(계약)` | 의뢰인 | 준비 주문을 만든다. 금액은 계약의 합의 금액 |
+| `complete_payment(주문, 결제 키, 금액)` | service_role만(서버 함수 `pay-confirm`) | 금액이 주문, 계약과 같을 때만 결제 `done`과 예치 `held`, 계약과 프로젝트 `in_progress`. 같은 주문은 한 번만 |
+| `fail_payment(주문)` | 결제자 | 준비 주문을 `failed`로 |
+| `request_delivery(계약)` | 프리랜서 | `delivery_requested` |
+| `approve_completion(계약)` | 의뢰인 | 계약과 프로젝트 `completed`, 예치 `released`, 수수료 10%와 지급액 기록 |
+
+- 잠금 순서는 프로젝트 행, 계약 행, 결제 행이다. 계약 단계 알림 9종은 같은 트랜잭션에서 만든다(`notifications.contract_id`).
+- 리뷰 태그는 역할별 목록 10개 안에서 최대 5개(`reviews_tags_check`). 리뷰를 받으면 알림이 간다.
+- AI 단가 분석 결과 표 `ai_estimates`(`20261214000002`): 등록한 의뢰인만 읽고 쓴다. 구조 검증은 서버(zod)가 한다.
+- 시험: T64~T86(2026-12-14 원격 반영 뒤 86개 통과).
 
 ## 권한 요약 (RLS와 열 권한)
 
@@ -65,6 +85,7 @@ erDiagram
 | projects | 누구나(삭제 안 된 행), 본인 것은 전부 | 의뢰인만 등록. 본인만 수정. 상태 열은 쓸 수 없다. 지원자가 생기면 예산과 마감일 잠금. 소프트 삭제는 계약 전만 |
 | applications | 지원자 본인과 그 프로젝트 의뢰인 | 프리랜서가 모집 중인 남의 프로젝트에 1회 지원. 상태 변경 불가 |
 | contracts | 양 당사자 | 없음(서버 함수) |
+| ai_estimates | 등록한 의뢰인 | 등록한 의뢰인, 본인 프로젝트만 |
 | payments | 결제자와 계약 당사자 | 없음(토스 승인 Route Handler) |
 | reviews | 누구나 | 완료 계약의 당사자가 상대에게 1회. 수정과 삭제 없음 |
 | notifications | 받는 사람 | 읽음 시각(`read_at`)만 |
@@ -74,7 +95,7 @@ erDiagram
 
 - 반영: `npx supabase db push --remote` (원격 변경은 `--yes`가 필요하다. 먼저 `--dry-run`으로 대상 파일을 본다)
 - 기록 확인: `npx supabase migration list --remote`
-- RLS 시험: `npx supabase db query --remote --yes -f supabase/tests/rls_check.sql`. 결과에 FAIL 줄이 없고 `lines=63`이면 통과다. 시험 데이터는 모두 되돌린다.
+- RLS 시험: `npx supabase db query --remote --yes -f supabase/tests/rls_check.sql`. 결과에 FAIL 줄이 없고 `lines=86`이면 통과다. 시험 데이터는 모두 되돌린다.
 - 보안 점검: `npx supabase db advisors --remote`
 
 ## Storage

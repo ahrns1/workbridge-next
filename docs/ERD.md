@@ -108,29 +108,43 @@ erDiagram
     text link
     timestamptz read_at
     timestamptz created_at
+    uuid contract_id FK
   }
   bookmarks {
     uuid user_id PK,FK
     uuid project_id PK,FK
     timestamptz created_at
   }
+  ai_estimates {
+    uuid id PK
+    uuid project_id FK
+    uuid client_id FK
+    text model
+    text summary
+    jsonb items
+    int4 total_amount
+    timestamptz created_at
+  }
   profiles ||--o{ projects : "client_id"
   projects ||--o{ applications : "project_id"
   profiles ||--o{ applications : "freelancer_id"
-  profiles ||--o{ contracts : "client_id"
-  applications ||--o| contracts : "application_id"
-  projects ||--o{ contracts : "project_id"
   profiles ||--o{ contracts : "freelancer_id"
+  projects ||--o{ contracts : "project_id"
+  applications ||--o| contracts : "application_id"
+  profiles ||--o{ contracts : "client_id"
   contracts ||--o{ payments : "contract_id"
   profiles ||--o{ payments : "payer_id"
   contracts ||--o{ reviews : "contract_id"
   profiles ||--o{ reviews : "reviewer_id"
   profiles ||--o{ reviews : "reviewee_id"
   applications ||--o{ notifications : "application_id"
-  projects ||--o{ notifications : "project_id"
   profiles ||--o{ notifications : "user_id"
+  projects ||--o{ notifications : "project_id"
+  contracts ||--o{ notifications : "contract_id"
   profiles ||--o{ bookmarks : "user_id"
   projects ||--o{ bookmarks : "project_id"
+  profiles ||--o{ ai_estimates : "client_id"
+  projects ||--o{ ai_estimates : "project_id"
 ```
 
 `profiles.id`는 Supabase Auth의 `auth.users.id`를 가리킨다(1:1, 계정을 지우면 함께 지운다).
@@ -272,6 +286,7 @@ erDiagram
 | link | text | 아니요 |  |  | 누르면 갈 사이트 안 경로 |
 | read_at | timestamptz | 예 |  |  | 읽은 시각, 브라우저는 이 열만 바꾼다 |
 | created_at | timestamptz | 아니요 | `now()` |  |  |
+| contract_id | uuid | 예 |  | FK → contracts | 계약 단계 알림의 계약 |
 
 ### bookmarks
 
@@ -281,4 +296,19 @@ erDiagram
 |---|---|---|---|---|---|
 | user_id | uuid | 아니요 |  | PK, FK → profiles |  |
 | project_id | uuid | 아니요 |  | PK, FK → projects |  |
+| created_at | timestamptz | 아니요 | `now()` |  |  |
+
+### ai_estimates
+
+AI 단가 분석 결과. 구조 검증을 통과한 결과만 저장한다.
+
+| 열 | 형식 | 비어도 됨 | 기본값 | 키 | 설명 |
+|---|---|---|---|---|---|
+| id | uuid | 아니요 | `gen_random_uuid()` | PK |  |
+| project_id | uuid | 아니요 |  | FK → projects |  |
+| client_id | uuid | 아니요 |  | FK → profiles |  |
+| model | text | 아니요 |  |  | 분석에 쓴 AI 모델 이름 |
+| summary | text | 아니요 |  |  | 범위 요약과 견적 전제 |
+| items | jsonb | 아니요 |  |  | 기능별 이름, 설명, 단가, 근거(JSON 배열) |
+| total_amount | int4 | 아니요 |  |  | 기능별 단가의 합(원) |
 | created_at | timestamptz | 아니요 | `now()` |  |  |

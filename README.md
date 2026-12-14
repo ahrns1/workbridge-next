@@ -16,6 +16,11 @@
 | 지원 | 지원서 제출(1인 1회), 지원자 관리, 수락(다른 대기 지원 자동 거절), 직접 거절, 모집 마감(대기 지원 일괄 거절), 마감일 자동 마감(1분마다) |
 | 알림 | 새 지원, 수락, 직접 거절, 자동 거절, 모집 마감 알림, 헤더의 읽지 않은 알림 수, 누르면 읽음, 일괄 읽음 |
 | 북마크 | 북마크 토글과 내 북마크 목록 |
+| 계약 | 수락 때 계약 생성, 의뢰인 합의 금액 제시, 프리랜서 동의 또는 거부(거부하면 프로젝트가 다시 모집 중), 자동 생성 계약서, 양측 전자 서명, 서명 전 취소 |
+| 결제 | 토스페이먼츠 테스트 결제창, 서버 승인(금액 대조, 테스트 키만), 결제 내역 |
+| 에스크로 | 결제 금액 예치, 납품 요청, 완료 승인 때 수수료 10%를 뺀 금액 정산 |
+| 리뷰 | 완료된 계약에서 서로 1회(별점, 역할별 태그, 내용, 수정 불가), 공개 프로필의 평균 별점과 리뷰 목록 |
+| AI 단가 분석 | 프로젝트 설명을 단위 기능으로 나누고 기능별 단가와 근거, 총액을 리포트로. 총액으로 예산 반영 |
 
 ## 기술 스택
 
@@ -25,7 +30,8 @@
 | 데이터 | Supabase(PostgreSQL, Auth, Storage, RLS, pg_cron) | 표마다 RLS로 권한을 DB에서 막는다. 화면을 거치지 않은 요청도 같은 규칙을 지난다 |
 | 세션 | `@supabase/ssr` 서버용과 브라우저용 클라이언트, `src/proxy.ts`에서 세션 갱신 | 서버 렌더링과 브라우저가 같은 세션을 읽는다 |
 | 화면 | Tailwind CSS, shadcn/ui, Pretendard | |
-| 결제 | 토스페이먼츠 테스트 환경 | 클라이언트 키만 브라우저에 두고, 승인은 서버에서 금액을 대조한 뒤 한다 |
+| 결제 | 토스페이먼츠 테스트 환경, Supabase 서버 함수 `pay-confirm` | 클라이언트 키만 브라우저에 두고, 승인은 서버 함수가 금액을 대조한 뒤 한다. 시크릿 키는 함수 비밀에만 있다 |
+| AI | Vercel AI SDK(`generateText` + `Output.object`), Gemini, zod | 서버 액션에서만 호출하고, 구조 검증을 통과한 결과만 저장한다 |
 | 배포 | Vercel(GitHub 연결 자동 배포) | |
 
 ## 폴더 구조
@@ -35,7 +41,8 @@ src/app/            화면(App Router)과 Server Actions(src/app/actions)
 src/app/auth/callback  OAuth와 확인 메일이 돌아오는 Route Handler
 src/lib/            인증 보조(auth.ts), 조회(project-query.ts), 선택지(options.ts), Supabase 클라이언트
 supabase/migrations 표, RLS 정책, 함수, 트리거를 만드는 SQL(순서대로 적용)
-supabase/tests      RLS와 업무 규칙 시험(rls_check.sql, 63개)
+supabase/functions  결제 승인 서버 함수(pay-confirm, Deno)
+supabase/tests      RLS와 업무 규칙 시험(rls_check.sql, 86개)
 supabase/seed_demo.sql  시연용 시드 데이터
 scripts/            ERD 생성(gen-erd.mjs), 문서 PDF와 PNG 내보내기(doc-export.mjs)
 docs/               ERD, 서버 인터페이스 명세서
@@ -53,8 +60,9 @@ docs/               ERD, 서버 인터페이스 명세서
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase 대시보드 Project Settings > API Keys | 공개(데이터 보호는 RLS) |
 | `NEXT_PUBLIC_TOSS_CLIENT_KEY` | 토스페이먼츠 개발자센터 테스트 키 | 공개 |
 | `NEXT_PUBLIC_SITE_URL` | 배포 주소 또는 `http://localhost:3000` | 공개 |
-| `TOSS_SECRET_KEY` | 토스페이먼츠 테스트 시크릿 키. 서버 함수 비밀에만 둔다 | 비공개 |
-| `GOOGLE_GENERATIVE_AI_API_KEY` | AI 단가 분석용 키. 서버에서만 읽는다 | 비공개 |
+| `TOSS_SECRET_KEY` | 토스페이먼츠 테스트 시크릿 키. Supabase 대시보드 Edge Functions > Secrets에만 둔다(Vercel에 두지 않는다) | 비공개 |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | AI 단가 분석용 Gemini 키(Google AI Studio). Vercel 환경변수에만 둔다 | 비공개 |
+| `AI_MODEL` | 선택. AI 모델 이름(기본 `gemini-3.5-flash`) | 비공개 |
 
 ## DB 재현
 
@@ -63,8 +71,9 @@ docs/               ERD, 서버 인터페이스 명세서
 1. 프로젝트를 연결합니다: `npx supabase link --project-ref <프로젝트 ref>`
 2. 표, 정책, 함수를 만듭니다: `npx supabase db push` (먼저 `--dry-run`으로 적용할 파일을 봅니다)
 3. 인증 설정을 맞춥니다: 대시보드 Authentication > URL Configuration에서 Redirect URLs에 `https://<배포 주소>/**`와 `http://localhost:3000/**`를 넣습니다. Google 로그인은 Authentication > Sign In / Providers > Google에 OAuth Client ID와 Secret을 넣습니다.
-4. 권한 시험을 돌립니다: `npx supabase db query --linked -f supabase/tests/rls_check.sql` 결과에 FAIL 줄이 없고 `lines=63`이면 통과입니다. 시험 데이터는 모두 되돌립니다(끝의 `P0001 done` 오류는 정상 종료 표시입니다).
-5. 시드 데이터를 넣습니다.
+4. 결제 승인 함수를 배포하고 시크릿을 넣습니다: `npx supabase functions deploy pay-confirm --use-api`. 토스 테스트 시크릿 키는 Supabase 대시보드 Edge Functions > Secrets에서 이름 `TOSS_SECRET_KEY`로 넣습니다(명령 줄에 키를 쓰지 않습니다).
+5. 권한 시험을 돌립니다: `npx supabase db query --linked -f supabase/tests/rls_check.sql` 결과에 FAIL 줄이 없고 `lines=86`이면 통과입니다. 시험 데이터는 모두 되돌립니다(끝의 `P0001 done` 오류는 정상 종료 표시입니다).
+6. 시드 데이터를 넣습니다.
    1. 배포 화면에서 계정 두 개를 가입합니다. 하나는 의뢰인, 하나는 프리랜서 역할을 고르고 프로필을 저장합니다.
    2. `supabase/seed_demo.sql` 맨 위의 두 이메일을 그 계정으로 바꿉니다.
    3. 실행합니다: `npx supabase db query --linked -f supabase/seed_demo.sql`
@@ -72,17 +81,18 @@ docs/               ERD, 서버 인터페이스 명세서
 
 ## 권한(RLS) 요약
 
-표 8개 모두 RLS를 켰습니다. 브라우저가 REST로 직접 요청해도 아래 규칙을 지납니다. 자세한 내용은 [supabase/README.md](supabase/README.md)에 있습니다.
+표 9개 모두 RLS를 켰습니다. 브라우저가 REST로 직접 요청해도 아래 규칙을 지납니다. 자세한 내용은 [supabase/README.md](supabase/README.md)에 있습니다.
 
 | 표 | 읽기 | 쓰기 |
 |---|---|---|
 | profiles | 누구나(이메일 열 제외) | 본인 행, 허용한 열만. 역할은 한 번만 |
 | projects | 누구나(삭제 안 된 행) | 의뢰인만 등록, 본인만 수정, 상태 열은 서버 함수만 |
 | applications | 지원자 본인과 그 프로젝트 의뢰인 | 프리랜서가 모집 중인 남의 프로젝트에 1회 |
-| contracts, payments | 계약 당사자 | 서버 함수만 |
+| contracts, payments | 계약 당사자 | 서버 함수만(결제 승인 반영은 service_role만) |
 | reviews | 누구나 | 완료 계약의 당사자가 상대에게 1회, 수정 없음 |
 | notifications | 받는 사람 | 읽음 시각만 |
 | bookmarks | 본인 | 본인 것 |
+| ai_estimates | 등록한 의뢰인 | 등록한 의뢰인(서버가 구조 검증 뒤) |
 
 ## 보안 점검
 

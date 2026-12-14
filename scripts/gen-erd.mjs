@@ -42,6 +42,9 @@ const COLUMN_NOTE = {
   "notifications.type": "알림 종류",
   "notifications.link": "누르면 갈 사이트 안 경로",
   "notifications.read_at": "읽은 시각, 브라우저는 이 열만 바꾼다",
+  "notifications.contract_id": "계약 단계 알림의 계약",
+  "ai_estimates.model": "분석에 쓴 AI 모델 이름",
+  "ai_estimates.summary": "범위 요약과 견적 전제",
   "ai_estimates.items": "기능별 이름, 설명, 단가, 근거(JSON 배열)",
   "ai_estimates.total_amount": "기능별 단가의 합(원)",
 };

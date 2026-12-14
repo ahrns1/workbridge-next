@@ -1,6 +1,6 @@
 # 워크브릿지 서버 인터페이스 명세서
 
-- 대상: Server Actions(`src/app/actions/`), Route Handlers(`src/app/**/route.ts`), DB 함수(`supabase/migrations/`), 예약 작업, Storage.
+- 대상: Server Actions(`src/app/actions/`), Route Handlers(`src/app/**/route.ts`), Supabase 서버 함수(`supabase/functions/`), DB 함수(`supabase/migrations/`), 예약 작업, Storage.
 - 공통 인증: 모든 서버 코드는 `@supabase/ssr` 서버 클라이언트로 요청 쿠키의 세션을 읽는다(`getClaims`). 브라우저가 보낸 사용자 id를 믿지 않는다. 세션이 없으면 `/login?next=<원래 주소>`로 보낸다.
 - 공통 권한: 서버 코드의 검사와 별도로, DB의 RLS 정책과 트리거가 같은 규칙을 다시 막는다. 서버 코드를 거치지 않은 REST 요청도 같은 규칙을 지난다.
 - 공통 출력: 폼 액션은 `{ error?: string, notice?: string }`를 돌려주거나 `redirect`한다. DB 오류 원문은 화면에 내보내지 않고 사용자 말로 바꾼다.
@@ -199,12 +199,121 @@
 | 권한 | 본인 북마크만(T22, T23) |
 | 부수 효과 | 있으면 삭제, 없으면 생성 |
 
-## 6. 알림 종류
+## 6. 계약 (`actions/contract.ts` → DB 함수, RFP 3.6.1, 2.3, 3.2.3)
+
+공통: 입력 `contract_id`. 세션 필수. DB 함수가 `auth.uid()`로 당사자인지 다시 판정하고(남의 계약과 없는 계약은 같은 오류), 프로젝트 행과 계약 행을 잠근 뒤 처리한다. 출력은 `redirect("/contracts/{id}?done=...")`, 실패면 `?error=forbidden|role|signed|range|state`.
+
+| 이름 | 추가 입력 | 누가 | 상태 조건 | 부수 효과 |
+|---|---|---|---|---|
+| 계약 생성(`decide_application` 수락 안) | | 의뢰인 | 지원 수락 때 | `contracts` 행 생성(`amount_proposed`, 금액 비어 있음). 수락 알림이 계약 화면으로 연결 |
+| `proposeAmount` → `propose_amount` | `amount`(만 원), `days` | 의뢰인 | `amount_proposed` | 합의 금액과 기간 기록(답 전에는 다시 제시 가능), 프리랜서 알림 |
+| `respondAmount` → `respond_amount` | `decision`(`agree`, `decline`) | 프리랜서 | `amount_proposed`, 금액 있음 | 동의: `awaiting_signature`(계약서 생성), 의뢰인 알림. 거부: 계약 `amount_declined`, 그 지원 `rejected`, 프로젝트 `recruiting`(모집 중 복귀), 의뢰인 알림 |
+| `signContract` → `sign_contract` | | 양측 | `awaiting_signature` | 본인 서명 시각 기록(1회). 둘 다 서명하면 `awaiting_payment`. 상대 알림 |
+| `cancelContract` → `cancel_contract` | | 의뢰인 | 서명 완료 전(`amount_proposed`, `awaiting_signature`) | 계약 `cancelled`, 프로젝트 `cancelled`, 프리랜서 알림 |
+| `requestDelivery` → `request_delivery` | | 프리랜서 | `in_progress` | `delivery_requested`, 의뢰인 알림 |
+| `approveCompletion` → `approve_completion` | | 의뢰인 | `delivery_requested` | 계약과 프로젝트 `completed`. 결제 `escrow_status` held → released, 수수료 10%(`fee_amount`)와 지급액(`payout_amount`) 기록. 프리랜서 알림 |
+
+## 7. 결제 (RFP 3.6.2, 3.6.3)
+
+### 7.1 `preparePayment` (Server Action → `prepare_payment`)
+
+| 항목 | 내용 |
+|---|---|
+| 입력 | `contractId` |
+| 출력 | `{ orderId, amount, orderName }` 또는 `{ error }` |
+| 인증 | 세션 필수 |
+| 권한 | 의뢰인만, 계약 `awaiting_payment`만 |
+| 부수 효과 | `payments` 행(`ready`) 생성. 금액은 계약의 합의 금액(브라우저 값을 쓰지 않는다). 같은 금액의 준비 주문이 있으면 다시 쓴다 |
+
+### 7.2 결제창 (브라우저, 토스페이먼츠 SDK v2)
+
+클라이언트 키(`test_ck_`)로 결제창을 연다. 성공이면 `/payments/toss/success?paymentKey&orderId&amount`, 실패면 `/payments/toss/fail?code&message&orderId`로 돌아온다.
+
+### 7.3 `GET /payments/toss/success` (Route Handler)
+
+| 항목 | 내용 |
+|---|---|
+| 입력 | 쿼리 `paymentKey`, `orderId`, `amount` |
+| 출력 | 302로 `/contracts/{id}?done=paid` 또는 `?error=amount|rejected|payment` |
+| 인증 | 세션 필수(없으면 로그인으로) |
+| 권한 | 주문을 사용자 권한으로 읽는다(RLS: 결제자와 당사자만) |
+| 부수 효과 | 복귀 금액이 주문 금액과 다르면 승인을 요청하지 않는다. 같으면 서버 함수 `pay-confirm`을 사용자 토큰으로 부른다 |
+
+### 7.4 `POST /functions/v1/pay-confirm` (Supabase 서버 함수)
+
+| 항목 | 내용 |
+|---|---|
+| 입력 | `{ orderId, paymentKey, amount }`, 헤더 `Authorization: Bearer <사용자 토큰>` |
+| 출력 | `{ ok: true, contractId }` 또는 `{ ok: false, code }`(`AUTH`, `NOT_FOUND`, `NOT_READY`, `AMOUNT_MISMATCH`, `NOT_TEST_KEY`, `TOSS_REJECTED`, `TOSS_MISMATCH`, `APPLY_FAILED`) |
+| 인증 | 사용자 토큰을 서버에서 확인(`auth.getUser`) |
+| 권한 | 결제자 본인의 준비 주문만 |
+| 부수 효과 | 토스 승인 API 호출(시크릿 키는 함수 비밀, `test_`로 시작하지 않으면 거부, 멱등 키 = 주문 번호). 응답이 `DONE`이고 주문 번호와 금액이 같을 때만 `complete_payment`(service_role만 실행) 호출: 결제 `done`, 예치 `held`, 계약과 프로젝트 `in_progress`, 프리랜서 알림. 같은 주문은 한 번만 반영 |
+
+### 7.5 `GET /payments/toss/fail` (Route Handler → `fail_payment`)
+
+| 항목 | 내용 |
+|---|---|
+| 입력 | 쿼리 `orderId`, `code` |
+| 출력 | 302로 `/contracts/{id}?error=canceled|rejected` |
+| 권한 | 결제자 본인의 준비 주문만 |
+| 부수 효과 | 주문 `failed`. 다시 결제하면 새 주문을 만든다 |
+
+### 7.6 결제 내역 조회 (`/me/payments`)
+
+결제자와 계약 당사자의 결제 목록(RLS). 의뢰인은 결제, 프리랜서는 정산(수수료, 지급액)으로 보인다.
+
+## 8. 리뷰와 공개 프로필 (RFP 3.7)
+
+### 8.1 `submitReview` (Server Action)
+
+| 항목 | 내용 |
+|---|---|
+| 입력 | `contract_id`, `rating`(1~5), `content`(1~2000자), `tags[]`(역할별 목록에서 최대 5개) |
+| 출력 | `redirect("/contracts/{id}?done=reviewed")` 또는 `{ error }` |
+| 인증 | 세션 필수 |
+| 권한 | 완료된 계약의 당사자가 상대에게 1회(RLS, 유일 제약). 수정과 삭제 권한 없음. 태그는 DB 제약이 목록 밖 값을 막는다 |
+| 부수 효과 | `reviews` 행 생성, 트리거가 받은 사람에게 알림 |
+
+### 8.2 공개 프로필 조회 (`/users/{id}`)
+
+누구나 본다. 프로필(이메일 제외), 평균 별점, 리뷰 수, 많이 받은 태그, 받은 리뷰 목록.
+
+## 9. AI 단가 분석 (RFP 3.5, `actions/estimate.ts`)
+
+### 9.1 `runEstimate` (Server Action)
+
+| 항목 | 내용 |
+|---|---|
+| 입력 | `project_id` |
+| 출력 | `redirect("/projects/{id}/estimate?id={분석}")` 또는 `{ error }`(키 없음, 형식 불일치, 저장 실패) |
+| 인증 | 세션 필수 |
+| 권한 | 프로젝트를 등록한 의뢰인만(서버 검사와 RLS) |
+| 부수 효과 | Vercel AI SDK `generateText` + `Output.object`(zod 스키마)로 Gemini를 서버에서 호출한다. 키 `GOOGLE_GENERATIVE_AI_API_KEY`는 서버 환경변수다. 응답을 스키마로 다시 검사하고, 총액은 기능별 단가의 합으로 서버가 계산한다. 통과한 결과만 `ai_estimates`에 저장 |
+
+### 9.2 `applyEstimateBudget` (Server Action)
+
+| 항목 | 내용 |
+|---|---|
+| 입력 | `project_id`, `estimate_id` |
+| 출력 | `redirect("/projects/{id}?updated=1")`. 막히면 `?error=locked` |
+| 권한 | 의뢰인 본인, 지원자가 없고 계약 전일 때만(DB 트리거가 다시 막는다) |
+| 부수 효과 | 프로젝트 예산을 총액의 90%~110%(만 원 단위)로 바꾼다 |
+
+## 10. 알림 종류
 
 | 종류 | 받는 사람 | 만드는 곳 | 누르면 |
 |---|---|---|---|
 | `application_received` | 의뢰인 | 지원 insert 트리거 | `/me/projects/{프로젝트}` |
-| `application_accepted` | 프리랜서 | `decide_application` | `/me/applications` |
+| `application_accepted` | 프리랜서 | `decide_application` | `/contracts/{계약}` |
 | `application_rejected` | 프리랜서 | `decide_application` | `/me/applications` |
 | `application_auto_rejected` | 프리랜서 | `decide_application` | `/me/applications` |
 | `project_closed` | 프리랜서 | `close_project`, 자동 마감, 소프트 삭제 트리거 | `/me/applications` |
+| `amount_proposed` | 프리랜서 | `propose_amount` | `/contracts/{계약}` |
+| `amount_agreed` | 의뢰인 | `respond_amount` | `/contracts/{계약}` |
+| `amount_declined` | 의뢰인 | `respond_amount` | `/me/projects/{프로젝트}` |
+| `contract_signed` | 상대 당사자 | `sign_contract` | `/contracts/{계약}` |
+| `contract_cancelled` | 프리랜서 | `cancel_contract` | `/contracts/{계약}` |
+| `payment_done` | 프리랜서 | `complete_payment` | `/contracts/{계약}` |
+| `delivery_requested` | 의뢰인 | `request_delivery` | `/contracts/{계약}` |
+| `contract_completed` | 프리랜서 | `approve_completion` | `/contracts/{계약}` |
+| `review_received` | 리뷰 받은 사람 | 리뷰 insert 트리거 | `/users/{사용자}` |
