@@ -6,7 +6,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { generateText, Output } from "ai";
+import { APICallError, RetryError, generateText, Output } from "ai";
 import { google, type GoogleLanguageModelOptions } from "@ai-sdk/google";
 import { createClient } from "@/lib/supabase/server";
 import { getUser } from "@/lib/auth";
@@ -14,7 +14,9 @@ import { MANWON, PROJECT_COLUMNS, isEditableStatus, isUuid, type ProjectRow } fr
 import { EstimateResult, budgetRange, totalOf } from "@/lib/estimate";
 import type { FormState } from "./auth";
 
-const MODEL = process.env.AI_MODEL || "gemini-3.5-flash";
+const MODEL = process.env.AI_MODEL || "gemini-3.8-flash";
+// 주 모델이 붐빌 때 쓰는 대체 모델. 무료 등급이고 thinkingLevel low를 지원한다(2026-12-14 공식 문서 확인).
+const FALLBACK_MODEL = process.env.AI_FALLBACK_MODEL || "gemini-3.6-flash";
 // 프로젝트마다 하루(최근 24시간) 분석 횟수 상한. 무료 등급 한도와 비용을 지킨다.
 const DAILY_LIMIT = 5;
 
@@ -47,6 +49,33 @@ function prompt(p: ProjectRow): string {
   ].join("\n");
 }
 
+// 오류를 두 갈래로 나눈다. 일시 오류(모델이 바쁨 503, 요청 한도 429, 서버 오류 5xx)는 대체 모델로 넘기면 결과가 나온다.
+// 영구 오류(잘못된 요청 400, 키 오류 401/403)는 다시 불러도 같으므로 넘기지 않고 로그로 원인을 남긴다.
+// 문장이 아니라 라이브러리가 주는 상태 코드로 가린다. 다시 시도 끝의 오류는 마지막 오류를 본다.
+function statusOf(e: unknown): number | undefined {
+  const last = RetryError.isInstance(e) ? e.lastError : e;
+  return APICallError.isInstance(last) ? last.statusCode : undefined;
+}
+
+function isBusy(e: unknown): boolean {
+  const code = statusOf(e);
+  return code === 429 || (code !== undefined && code >= 500);
+}
+
+async function callModel(model: string, p: ProjectRow, signal: AbortSignal): Promise<EstimateResult> {
+  const { output } = await generateText({
+    model: google(model),
+    output: Output.object({ schema: EstimateResult }),
+    prompt: prompt(p),
+    // 일시 오류는 라이브러리가 대기 시간을 늘려 가며 다시 부른다.
+    maxRetries: 2,
+    // 추론을 낮춰(low) 응답을 빠르게 한다. 기본(medium)은 2026-12-14 시험에서 약 3분 걸렸다. gemini-3.8-flash는 minimal을 받지 않는다.
+    providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } satisfies GoogleLanguageModelOptions },
+    abortSignal: signal,
+  });
+  return EstimateResult.parse(output);
+}
+
 export async function runEstimate(_prev: FormState, fd: FormData): Promise<FormState> {
   const id = String(fd.get("project_id") ?? "");
   const { userId, project } = await ownProject(id);
@@ -60,26 +89,29 @@ export async function runEstimate(_prev: FormState, fd: FormData): Promise<FormS
     .eq("project_id", project.id).gte("created_at", since);
   if ((count ?? 0) >= DAILY_LIMIT) return { error: `AI 분석은 프로젝트마다 하루 ${DAILY_LIMIT}번까지 할 수 있습니다. 내일 다시 시도해 주세요.` };
 
+  // 두 모델이 함께 쓰는 시간 상한. 서버 함수 상한(180초) 안에 끝나지 않으면 끊고 안내한다.
+  const signal = AbortSignal.timeout(170_000);
   let result: EstimateResult;
+  let usedModel = MODEL;
   try {
-    const { output } = await generateText({
-      model: google(MODEL),
-      output: Output.object({ schema: EstimateResult }),
-      prompt: prompt(project),
-      maxRetries: 1,
-      // 추론을 낮춰(low) 응답을 빠르게 한다. 기본(medium)은 2026-12-14 시험에서 약 3분 걸렸다. gemini-3.8-flash는 minimal을 받지 않는다.
-      providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } satisfies GoogleLanguageModelOptions },
-      // 서버 함수 상한(180초) 안에 끝나지 않으면 끊고 다시 시도하라고 안내한다.
-      abortSignal: AbortSignal.timeout(170_000),
-    });
-    result = EstimateResult.parse(output);
+    try {
+      result = await callModel(MODEL, project, signal);
+    } catch (e) {
+      // 주 모델의 일시 오류(바쁨, 한도, 서버 오류)면 다른 무료 모델로 한 번 더 부른다. 모델마다 처리 용량이 따로다.
+      if (!isBusy(e) || FALLBACK_MODEL === MODEL) throw e;
+      console.warn("estimate busy, fallback", MODEL, "->", FALLBACK_MODEL, `status=${statusOf(e)}`);
+      usedModel = FALLBACK_MODEL;
+      result = await callModel(FALLBACK_MODEL, project, signal);
+    }
   } catch (e) {
-    console.error("estimate failed", e instanceof Error ? `${e.name}: ${e.message.slice(0, 300)}` : "unknown");
+    console.error("estimate failed", usedModel, `status=${statusOf(e) ?? "none"}`, e instanceof Error ? `${e.name}: ${e.message.slice(0, 300)}` : "unknown");
+    if (isBusy(e)) return { error: "지금 AI 서버 두 곳에 요청이 몰려 분석하지 못했습니다. 1~2분 뒤 다시 눌러 주세요." };
+    if (e instanceof Error && e.name === "TimeoutError") return { error: "AI 응답이 3분 안에 오지 않아 멈췄습니다. 잠시 뒤 다시 눌러 주세요." };
     return { error: "분석 결과의 형식이 맞지 않거나 AI 응답이 없어 저장하지 않았습니다. 잠시 뒤 다시 시도해 주세요." };
   }
 
   const { data, error } = await supabase.from("ai_estimates").insert({
-    project_id: project.id, client_id: userId, model: MODEL,
+    project_id: project.id, client_id: userId, model: usedModel,
     summary: result.summary, items: result.items, total_amount: totalOf(result.items),
   }).select("id").single();
   if (error || !data) return { error: "분석 결과를 저장하지 못했습니다. 다시 시도해 주세요." };

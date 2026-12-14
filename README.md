@@ -62,7 +62,8 @@ docs/               ERD, 서버 인터페이스 명세서
 | `NEXT_PUBLIC_SITE_URL` | 배포 주소 또는 `http://localhost:3000` | 공개 |
 | `TOSS_SECRET_KEY` | 토스페이먼츠 테스트 시크릿 키. Supabase 대시보드 Edge Functions > Secrets에만 둔다(Vercel에 두지 않는다) | 비공개 |
 | `GOOGLE_GENERATIVE_AI_API_KEY` | AI 단가 분석용 Gemini 키(Google AI Studio). Vercel 환경변수에만 둔다 | 비공개 |
-| `AI_MODEL` | 선택. AI 모델 이름(기본 `gemini-3.5-flash`) | 비공개 |
+| `AI_MODEL` | 선택. AI 모델 이름(기본 `gemini-3.8-flash`) | 비공개 |
+| `AI_FALLBACK_MODEL` | 선택. 주 모델이 붐빌 때 쓰는 대체 모델(기본 `gemini-3.6-flash`) | 비공개 |
 
 ## DB 재현
 
