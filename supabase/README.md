@@ -75,7 +75,8 @@ erDiagram
 - 잠금 순서는 프로젝트 행, 계약 행, 결제 행이다. 계약 단계 알림 9종은 같은 트랜잭션에서 만든다(`notifications.contract_id`).
 - 리뷰 태그는 역할별 목록 10개 안에서 최대 5개(`reviews_tags_check`). 리뷰를 받으면 알림이 간다.
 - AI 단가 분석 결과 표 `ai_estimates`(`20261214000002`): 등록한 의뢰인만 읽고 쓴다. 구조 검증은 서버(zod)가 한다.
-- 시험: T64~T86(2026-12-14 원격 반영 뒤 86개 통과).
+- 결제 보강(`20261214000003`, 비판적 사고 검수 반영): 계약 취소 때 준비 주문 취소, 실패 기록된 주문도 승인 반영(토스 승인이 정본), 완료 주문은 같은 결제 키만 성공.
+- 시험: T64~T88(2026-12-14 원격 반영 뒤 88개 통과).
 
 ## 권한 요약 (RLS와 열 권한)
 
@@ -95,7 +96,7 @@ erDiagram
 
 - 반영: `npx supabase db push --remote` (원격 변경은 `--yes`가 필요하다. 먼저 `--dry-run`으로 대상 파일을 본다)
 - 기록 확인: `npx supabase migration list --remote`
-- RLS 시험: `npx supabase db query --remote --yes -f supabase/tests/rls_check.sql`. 결과에 FAIL 줄이 없고 `lines=86`이면 통과다. 시험 데이터는 모두 되돌린다.
+- RLS 시험: `npx supabase db query --remote --yes -f supabase/tests/rls_check.sql`. 결과에 FAIL 줄이 없고 `lines=88`이면 통과다. 시험 데이터는 모두 되돌린다.
 - 보안 점검: `npx supabase db advisors --remote`
 
 ## Storage

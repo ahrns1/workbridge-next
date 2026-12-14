@@ -209,7 +209,7 @@
 | `proposeAmount` → `propose_amount` | `amount`(만 원), `days` | 의뢰인 | `amount_proposed` | 합의 금액과 기간 기록(답 전에는 다시 제시 가능), 프리랜서 알림 |
 | `respondAmount` → `respond_amount` | `decision`(`agree`, `decline`) | 프리랜서 | `amount_proposed`, 금액 있음 | 동의: `awaiting_signature`(계약서 생성), 의뢰인 알림. 거부: 계약 `amount_declined`, 그 지원 `rejected`, 프로젝트 `recruiting`(모집 중 복귀), 의뢰인 알림 |
 | `signContract` → `sign_contract` | | 양측 | `awaiting_signature` | 본인 서명 시각 기록(1회). 둘 다 서명하면 `awaiting_payment`. 상대 알림 |
-| `cancelContract` → `cancel_contract` | | 의뢰인 | 서명 완료 전(`amount_proposed`, `awaiting_signature`) | 계약 `cancelled`, 프로젝트 `cancelled`, 프리랜서 알림 |
+| `cancelContract` → `cancel_contract` | | 의뢰인 | 서명 완료 전(`amount_proposed`, `awaiting_signature`) | 계약 `cancelled`, 프로젝트 `cancelled`, 준비 주문 취소, 프리랜서 알림 |
 | `requestDelivery` → `request_delivery` | | 프리랜서 | `in_progress` | `delivery_requested`, 의뢰인 알림 |
 | `approveCompletion` → `approve_completion` | | 의뢰인 | `delivery_requested` | 계약과 프로젝트 `completed`. 결제 `escrow_status` held → released, 수수료 10%(`fee_amount`)와 지급액(`payout_amount`) 기록. 프리랜서 알림 |
 
@@ -244,10 +244,10 @@
 | 항목 | 내용 |
 |---|---|
 | 입력 | `{ orderId, paymentKey, amount }`, 헤더 `Authorization: Bearer <사용자 토큰>` |
-| 출력 | `{ ok: true, contractId }` 또는 `{ ok: false, code }`(`AUTH`, `NOT_FOUND`, `NOT_READY`, `AMOUNT_MISMATCH`, `NOT_TEST_KEY`, `TOSS_REJECTED`, `TOSS_MISMATCH`, `APPLY_FAILED`) |
+| 출력 | `{ ok: true, contractId }` 또는 `{ ok: false, code }`(`AUTH`, `NOT_FOUND`, `NOT_READY`, `AMOUNT_MISMATCH`, `NOT_TEST_KEY`, `TOSS_REJECTED`, `TOSS_UNKNOWN`, `TOSS_MISMATCH`, `REFUNDED`, `APPLY_FAILED`) |
 | 인증 | 사용자 토큰을 서버에서 확인(`auth.getUser`) |
-| 권한 | 결제자 본인의 준비 주문만 |
-| 부수 효과 | 토스 승인 API 호출(시크릿 키는 함수 비밀, `test_`로 시작하지 않으면 거부, 멱등 키 = 주문 번호). 응답이 `DONE`이고 주문 번호와 금액이 같을 때만 `complete_payment`(service_role만 실행) 호출: 결제 `done`, 예치 `held`, 계약과 프로젝트 `in_progress`, 프리랜서 알림. 같은 주문은 한 번만 반영 |
+| 권한 | 결제자 본인의 준비(또는 실패 기록) 주문, 계약이 결제 대기일 때만 |
+| 부수 효과 | 토스 승인 API 호출(시크릿 키는 함수 비밀, `test_`로 시작하지 않으면 거부, 멱등 키 = 주문 번호). 응답이 `DONE`이고 주문 번호와 금액이 같을 때만 `complete_payment`(service_role만 실행) 호출: 결제 `done`, 예치 `held`, 계약과 프로젝트 `in_progress`, 프리랜서 알림. 같은 주문은 한 번만 반영(완료 주문은 같은 결제 키일 때만 성공). 토스가 4xx로 거절하면 주문을 실패로, 5xx와 네트워크 오류는 그대로 둔다(다시 보내면 멱등 키로 같은 결과). 승인 뒤 계약 상태가 바뀌어 반영이 안 되면 토스 결제를 취소하고 주문을 취소로 기록(`REFUNDED`) |
 
 ### 7.5 `GET /payments/toss/fail` (Route Handler → `fail_payment`)
 
@@ -288,7 +288,7 @@
 | 출력 | `redirect("/projects/{id}/estimate?id={분석}")` 또는 `{ error }`(키 없음, 형식 불일치, 저장 실패) |
 | 인증 | 세션 필수 |
 | 권한 | 프로젝트를 등록한 의뢰인만(서버 검사와 RLS) |
-| 부수 효과 | Vercel AI SDK `generateText` + `Output.object`(zod 스키마)로 Gemini를 서버에서 호출한다. 키 `GOOGLE_GENERATIVE_AI_API_KEY`는 서버 환경변수다. 응답을 스키마로 다시 검사하고, 총액은 기능별 단가의 합으로 서버가 계산한다. 통과한 결과만 `ai_estimates`에 저장 |
+| 부수 효과 | 프로젝트마다 24시간 5회 상한. Vercel AI SDK `generateText` + `Output.object`(zod 스키마)로 Gemini를 서버에서 호출한다. 키 `GOOGLE_GENERATIVE_AI_API_KEY`는 서버 환경변수다. 응답을 스키마로 다시 검사하고, 총액은 기능별 단가의 합으로 서버가 계산한다. 통과한 결과만 `ai_estimates`에 저장 |
 
 ### 9.2 `applyEstimateBudget` (Server Action)
 
