@@ -67,14 +67,14 @@ export async function runEstimate(_prev: FormState, fd: FormData): Promise<FormS
       output: Output.object({ schema: EstimateResult }),
       prompt: prompt(project),
       maxRetries: 1,
-      // 추론을 최소로 해 응답을 빠르게 한다. 2026-12-14 시험에서 기본 설정은 약 3분 걸렸다.
-      providerOptions: { google: { thinkingConfig: { thinkingLevel: "minimal" } } satisfies GoogleLanguageModelOptions },
+      // 추론을 낮춰(low) 응답을 빠르게 한다. 기본(medium)은 2026-12-14 시험에서 약 3분 걸렸다. gemini-3.8-flash는 minimal을 받지 않는다.
+      providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } satisfies GoogleLanguageModelOptions },
       // 서버 함수 상한(180초) 안에 끝나지 않으면 끊고 다시 시도하라고 안내한다.
       abortSignal: AbortSignal.timeout(170_000),
     });
     result = EstimateResult.parse(output);
   } catch (e) {
-    console.error("estimate failed", e instanceof Error ? e.name : "unknown");
+    console.error("estimate failed", e instanceof Error ? `${e.name}: ${e.message.slice(0, 300)}` : "unknown");
     return { error: "분석 결과의 형식이 맞지 않거나 AI 응답이 없어 저장하지 않았습니다. 잠시 뒤 다시 시도해 주세요." };
   }
 
