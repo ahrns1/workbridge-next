@@ -5,6 +5,7 @@ import { saveProfile } from "@/app/actions/profile";
 import type { FormState } from "@/app/actions/auth";
 import type { Profile } from "@/lib/auth";
 import { BUSINESS_FIELDS, CATEGORIES, SKILL_OPTIONS } from "@/lib/options";
+import { submitKeepingInputs } from "@/lib/keep-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,7 +33,7 @@ export function ProfileForm({ profile, email, next }: { profile: Profile; email:
   }, [state]);
 
   return (
-    <form action={action} className="flex flex-col gap-5">
+    <form onSubmit={submitKeepingInputs(action)} className="flex flex-col gap-5">
       <input type="hidden" name="next" value={next} />
       <Field id="email" label="이메일"><Input id="email" value={email ?? ""} disabled /></Field>
       <AvatarField userId={profile.id} initialUrl={profile.avatar_url} />

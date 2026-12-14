@@ -5,6 +5,7 @@ import { useActionState, useRef, useState } from "react";
 import { createProject, updateProject, type ProjectFormState } from "@/app/actions/project";
 import { CATEGORIES, SKILL_OPTIONS } from "@/lib/options";
 import { BUDGET_MAX_MANWON } from "@/lib/projects";
+import { submitKeepingInputs } from "@/lib/keep-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -68,7 +69,7 @@ export function ProjectForm({ mode, initial, today, scheduleLocked }: {
   }
 
   return (
-    <form ref={formRef} action={action} className="flex flex-col gap-6">
+    <form ref={formRef} onSubmit={submitKeepingInputs(action)} className="flex flex-col gap-6">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       <ol className="flex gap-2 text-sm" aria-label="등록 단계">
         {STEPS.map((label, i) => (

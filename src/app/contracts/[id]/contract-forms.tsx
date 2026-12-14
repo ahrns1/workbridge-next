@@ -8,11 +8,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { REVIEW_CONTENT_MAX } from "@/lib/contracts";
+import { submitKeepingInputs } from "@/lib/keep-form";
 
 export function ProposeForm({ contractId, amountManwon, days, again }: { contractId: string; amountManwon: number; days: number; again: boolean }) {
   const [state, action, pending] = useActionState<FormState, FormData>(proposeAmount, {});
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <form onSubmit={submitKeepingInputs(action)} className="flex flex-col gap-3">
       <input type="hidden" name="contract_id" value={contractId} />
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
@@ -49,7 +50,7 @@ export function ConfirmButton({ action, fields, label, confirm, variant = "defau
 export function ReviewForm({ contractId, tags, targetName }: { contractId: string; tags: readonly string[]; targetName: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(submitReview, {});
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form onSubmit={submitKeepingInputs(action)} className="flex flex-col gap-4">
       <input type="hidden" name="contract_id" value={contractId} />
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm font-medium">{targetName} 님은 어땠나요? 별점</legend>
