@@ -13,6 +13,8 @@ import { ConfirmButton } from "@/app/contracts/[id]/contract-forms";
 import { EstimateForm } from "./estimate-form";
 
 export const metadata = { title: "AI 단가 분석 | 워크브릿지" };
+// 분석 버튼의 서버 액션도 이 화면의 서버 함수에서 돈다. 상한을 정해 요청이 오래 붙잡히지 않게 한다.
+export const maxDuration = 180;
 
 type Estimate = { id: string; model: string; summary: string; items: EstimateItem[]; total_amount: number; created_at: string };
 

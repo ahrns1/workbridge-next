@@ -7,7 +7,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { generateText, Output } from "ai";
-import { google } from "@ai-sdk/google";
+import { google, type GoogleLanguageModelOptions } from "@ai-sdk/google";
 import { createClient } from "@/lib/supabase/server";
 import { getUser } from "@/lib/auth";
 import { MANWON, PROJECT_COLUMNS, isEditableStatus, isUuid, type ProjectRow } from "@/lib/projects";
@@ -67,6 +67,10 @@ export async function runEstimate(_prev: FormState, fd: FormData): Promise<FormS
       output: Output.object({ schema: EstimateResult }),
       prompt: prompt(project),
       maxRetries: 1,
+      // 추론을 최소로 해 응답을 빠르게 한다. 2026-12-14 시험에서 기본 설정은 약 3분 걸렸다.
+      providerOptions: { google: { thinkingConfig: { thinkingLevel: "minimal" } } satisfies GoogleLanguageModelOptions },
+      // 서버 함수 상한(180초) 안에 끝나지 않으면 끊고 다시 시도하라고 안내한다.
+      abortSignal: AbortSignal.timeout(170_000),
     });
     result = EstimateResult.parse(output);
   } catch (e) {
