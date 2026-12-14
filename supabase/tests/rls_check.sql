@@ -1,8 +1,8 @@
--- 다른 계정 RLS 시험 (RFP 8.1-2)와 지원 처리 시험 (RFP 3.2.4, 3.3). 86개 항목.
+-- 다른 계정 RLS 시험 (RFP 8.1-2)와 지원 처리 시험 (RFP 3.2.4, 3.3). 88개 항목.
 -- 실행: npx supabase db query --remote --yes -f supabase/tests/rls_check.sql
 -- auth.users의 앞 세 계정을 A(의뢰인), B, C(프리랜서)로 쓴다. 계정은 3개 이상 있어야 한다.
 -- 모든 변경은 트랜잭션 안에서 하고, 끝에 결과를 오류(RESULT_B)로 내보내 전부 되돌린다. 서버에 남는 것은 없다.
--- 판정: 결과에 FAIL 줄이 없고 lines=86이면 통과다.
+-- 판정: 결과에 FAIL 줄이 없고 lines=88이면 통과다.
 begin;
 create or replace function pg_temp.as_user(uid uuid) returns void language plpgsql as $f$
 begin
@@ -19,7 +19,7 @@ do $t$
 declare
   a uuid; b uuid; c uuid; p uuid; q uuid; q2 uuid; ct uuid; r text := ''; r2 text; n int;
   p3 uuid; p4 uuid; p5 uuid; p6 uuid; x uuid;
-  ct3 uuid; ct7 uuid; ct8 uuid; p7 uuid; oid text; oid2 text; amt int;
+  ct3 uuid; ct7 uuid; ct8 uuid; p7 uuid; oid text; oid2 text; amt int; p8 uuid; ct9 uuid;
 begin
   select id into a from auth.users order by created_at, id limit 1;
   select id into b from auth.users order by created_at, id offset 1 limit 1;
@@ -373,6 +373,27 @@ begin
   exception when others then r := r || 'T85 ok non-owner cannot save: ' || sqlstate || E'\n'; end; reset role;
   perform pg_temp.as_user(c); select count(*) into n from public.ai_estimates; reset role;
   r := r || case when n = 0 then 'T86 ok others cannot read estimate' else 'T86 FAIL ' || n end || E'\n';
+  -- 마이그레이션 20261214000003: 실패 기록과 승인 경합, 다른 결제 키
+  perform pg_temp.as_user(a);
+  insert into public.projects (client_id, title, description, category, skills, budget_min, budget_max, duration_days, recruit_end_at)
+  values (a, '처리8', '설명', '웹 개발', array['React'], 100, 200, 10, now() + interval '7 days') returning id into p8;
+  reset role;
+  perform pg_temp.as_user(b); insert into public.applications (project_id, freelancer_id, cover_letter, proposed_amount, proposed_days) values (p8, b, 'B8', 150, 5); reset role;
+  perform pg_temp.as_user(a); perform public.decide_application(ap.id, true) from public.applications ap where ap.project_id = p8; reset role;
+  select id into ct9 from public.contracts where project_id = p8;
+  perform pg_temp.as_user(a); perform public.propose_amount(ct9, 200000, 5); reset role;
+  perform pg_temp.as_user(b); perform public.respond_amount(ct9, true); perform public.sign_contract(ct9); reset role;
+  perform pg_temp.as_user(a); perform public.sign_contract(ct9); select order_id into oid from public.prepare_payment(ct9); perform public.fail_payment(oid); reset role;
+  set local role service_role; perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform public.complete_payment(oid, 'pk-9', 200000);
+  reset role;
+  select (select status from public.payments where order_id = oid) || ',' || (select status from public.contracts where id = ct9) into r2;
+  r := r || case when r2 = 'done,in_progress' then 'T87 ok approved payment applied after fail record' else 'T87 FAIL ' || coalesce(r2, 'null') end || E'\n';
+  set local role service_role; perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  begin perform public.complete_payment(oid, 'pk-other', 200000);
+    r := r || 'T88 FAIL other key accepted' || E'\n';
+  exception when others then r := r || 'T88 ok other key rejected: ' || sqlstate || E'\n'; end;
+  reset role;
   raise exception 'done';
 exception when others then
   raise exception 'RESULT_B%', E'\n' || (select coalesce(string_agg(l, E'\n'),'') from regexp_split_to_table(r, E'\n') l where l ~ 'FAIL|T8') || E'\nlines=' || (select count(*) from regexp_split_to_table(r, E'\n') l where l <> '') || 'last error: ' || sqlstate || ' ' || sqlerrm;

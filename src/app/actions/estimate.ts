@@ -15,6 +15,8 @@ import { EstimateResult, budgetRange, totalOf } from "@/lib/estimate";
 import type { FormState } from "./auth";
 
 const MODEL = process.env.AI_MODEL || "gemini-3.5-flash";
+// 프로젝트마다 하루(최근 24시간) 분석 횟수 상한. 무료 등급 한도와 비용을 지킨다.
+const DAILY_LIMIT = 5;
 
 async function ownProject(id: string): Promise<{ userId: string; project: ProjectRow }> {
   const back = `/projects/${id}/estimate`;
@@ -52,6 +54,12 @@ export async function runEstimate(_prev: FormState, fd: FormData): Promise<FormS
     return { error: "AI 분석 설정(서버 키)이 아직 없습니다. 운영자에게 문의해 주세요." };
   }
 
+  const supabase = await createClient();
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { count } = await supabase.from("ai_estimates").select("id", { count: "exact", head: true })
+    .eq("project_id", project.id).gte("created_at", since);
+  if ((count ?? 0) >= DAILY_LIMIT) return { error: `AI 분석은 프로젝트마다 하루 ${DAILY_LIMIT}번까지 할 수 있습니다. 내일 다시 시도해 주세요.` };
+
   let result: EstimateResult;
   try {
     const { output } = await generateText({
@@ -66,7 +74,6 @@ export async function runEstimate(_prev: FormState, fd: FormData): Promise<FormS
     return { error: "분석 결과의 형식이 맞지 않거나 AI 응답이 없어 저장하지 않았습니다. 잠시 뒤 다시 시도해 주세요." };
   }
 
-  const supabase = await createClient();
   const { data, error } = await supabase.from("ai_estimates").insert({
     project_id: project.id, client_id: userId, model: MODEL,
     summary: result.summary, items: result.items, total_amount: totalOf(result.items),

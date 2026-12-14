@@ -25,8 +25,13 @@ export async function GET(request: NextRequest) {
 
   const { data, error } = await supabase.functions.invoke("pay-confirm", { body: { orderId, paymentKey, amount } });
   if (error || !data?.ok) {
-    const code = typeof data?.code === "string" ? data.code : "";
-    return to(`${back}?error=${code === "TOSS_REJECTED" ? "rejected" : "payment"}`);
+    // 2xx가 아닌 응답은 본문이 error.context(Response)에 있다.
+    let body: { code?: unknown } | null = data ?? null;
+    const ctx = (error as { context?: unknown } | null)?.context;
+    if (!body && ctx instanceof Response) body = await ctx.json().catch(() => null);
+    const code = typeof body?.code === "string" ? body.code : "";
+    const reason = code === "TOSS_REJECTED" ? "rejected" : code === "REFUNDED" ? "refunded" : "payment";
+    return to(`${back}?error=${reason}`);
   }
   return to(`${back}?done=paid`);
 }
