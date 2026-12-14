@@ -1,36 +1,91 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 워크브릿지 (WorkBridge)
 
-## Getting Started
+의뢰인과 프리랜서를 잇는 외주 매칭 서비스입니다. 의뢰인이 프로젝트를 올리고, 프리랜서가 지원하고, 의뢰인이 한 명을 고르면 계약, 결제, 납품, 리뷰까지 한 곳에서 진행합니다.
 
-First, run the development server:
+- 배포 주소: https://workbridge-next.vercel.app
+- 저장소: https://github.com/ahrns1/workbridge-next
+- 문서: [ERD](docs/ERD.md) ([그림](docs/ERD.png)), [서버 인터페이스 명세서](docs/API.md), [DB 권한과 상태값](supabase/README.md)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## 기능
+
+| 영역 | 기능 |
+|---|---|
+| 회원 | 이메일 가입과 로그인(확인 메일), Google 로그인, 첫 로그인 때 역할 선택(의뢰인, 프리랜서), 역할별 프로필, 프로필 이미지 업로드 |
+| 프로젝트 | 3단계 등록, 수정(지원자가 생기면 예산과 모집 일정 잠금), 소프트 삭제, 상세, 비슷한 프로젝트 추천 |
+| 탐색 | 키워드 검색, 필터 5종, 정렬 3종, 페이지당 10개, 모집 예정, 모집 중, 모집 마감 자동 표시 |
+| 지원 | 지원서 제출(1인 1회), 지원자 관리, 수락(다른 대기 지원 자동 거절), 직접 거절, 모집 마감(대기 지원 일괄 거절), 마감일 자동 마감(1분마다) |
+| 알림 | 새 지원, 수락, 직접 거절, 자동 거절, 모집 마감 알림, 헤더의 읽지 않은 알림 수, 누르면 읽음, 일괄 읽음 |
+| 북마크 | 북마크 토글과 내 북마크 목록 |
+
+## 기술 스택
+
+| 구분 | 선택 | 이유 |
+|---|---|---|
+| 웹 | Next.js App Router(서버 컴포넌트, Server Actions, Route Handler) | 화면과 서버 로직을 한 저장소에 두고, 권한 검사를 서버에서 다시 한다 |
+| 데이터 | Supabase(PostgreSQL, Auth, Storage, RLS, pg_cron) | 표마다 RLS로 권한을 DB에서 막는다. 화면을 거치지 않은 요청도 같은 규칙을 지난다 |
+| 세션 | `@supabase/ssr` 서버용과 브라우저용 클라이언트, `src/proxy.ts`에서 세션 갱신 | 서버 렌더링과 브라우저가 같은 세션을 읽는다 |
+| 화면 | Tailwind CSS, shadcn/ui, Pretendard | |
+| 결제 | 토스페이먼츠 테스트 환경 | 클라이언트 키만 브라우저에 두고, 승인은 서버에서 금액을 대조한 뒤 한다 |
+| 배포 | Vercel(GitHub 연결 자동 배포) | |
+
+## 폴더 구조
+
+```
+src/app/            화면(App Router)과 Server Actions(src/app/actions)
+src/app/auth/callback  OAuth와 확인 메일이 돌아오는 Route Handler
+src/lib/            인증 보조(auth.ts), 조회(project-query.ts), 선택지(options.ts), Supabase 클라이언트
+supabase/migrations 표, RLS 정책, 함수, 트리거를 만드는 SQL(순서대로 적용)
+supabase/tests      RLS와 업무 규칙 시험(rls_check.sql, 63개)
+supabase/seed_demo.sql  시연용 시드 데이터
+scripts/            ERD 생성(gen-erd.mjs), 문서 PDF와 PNG 내보내기(doc-export.mjs)
+docs/               ERD, 서버 인터페이스 명세서
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## 로컬에서 실행
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Node.js 20 이상을 준비합니다.
+2. 의존성을 설치합니다: `npm install`
+3. `.env.example`을 `.env.local`로 복사하고 값을 채웁니다. `NEXT_PUBLIC_`가 붙은 값만 브라우저에 보입니다. 비밀 키에는 `NEXT_PUBLIC_`를 붙이지 않습니다.
+4. 실행합니다: `npm run dev` 그리고 http://localhost:3000 을 엽니다.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| 환경변수 | 어디서 | 공개 여부 |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase 대시보드 Project Settings > API Keys | 공개(데이터 보호는 RLS) |
+| `NEXT_PUBLIC_TOSS_CLIENT_KEY` | 토스페이먼츠 개발자센터 테스트 키 | 공개 |
+| `NEXT_PUBLIC_SITE_URL` | 배포 주소 또는 `http://localhost:3000` | 공개 |
+| `TOSS_SECRET_KEY` | 토스페이먼츠 테스트 시크릿 키. 서버 함수 비밀에만 둔다 | 비공개 |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | AI 단가 분석용 키. 서버에서만 읽는다 | 비공개 |
 
-## Learn More
+## DB 재현
 
-To learn more about Next.js, take a look at the following resources:
+새 Supabase 프로젝트에서 같은 DB를 만드는 순서입니다.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. 프로젝트를 연결합니다: `npx supabase link --project-ref <프로젝트 ref>`
+2. 표, 정책, 함수를 만듭니다: `npx supabase db push` (먼저 `--dry-run`으로 적용할 파일을 봅니다)
+3. 인증 설정을 맞춥니다: 대시보드 Authentication > URL Configuration에서 Redirect URLs에 `https://<배포 주소>/**`와 `http://localhost:3000/**`를 넣습니다. Google 로그인은 Authentication > Sign In / Providers > Google에 OAuth Client ID와 Secret을 넣습니다.
+4. 권한 시험을 돌립니다: `npx supabase db query --linked -f supabase/tests/rls_check.sql` 결과에 FAIL 줄이 없고 `lines=63`이면 통과입니다. 시험 데이터는 모두 되돌립니다(끝의 `P0001 done` 오류는 정상 종료 표시입니다).
+5. 시드 데이터를 넣습니다.
+   1. 배포 화면에서 계정 두 개를 가입합니다. 하나는 의뢰인, 하나는 프리랜서 역할을 고르고 프로필을 저장합니다.
+   2. `supabase/seed_demo.sql` 맨 위의 두 이메일을 그 계정으로 바꿉니다.
+   3. 실행합니다: `npx supabase db query --linked -f supabase/seed_demo.sql`
+   4. 프로젝트 목록에 `[시연]` 프로젝트 6개가 보이고, 그중 2개에 지원 1건씩이 있습니다. 의뢰인 계정의 알림에 새 지원 알림 2건이 보입니다.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 권한(RLS) 요약
 
-## Deploy on Vercel
+표 8개 모두 RLS를 켰습니다. 브라우저가 REST로 직접 요청해도 아래 규칙을 지납니다. 자세한 내용은 [supabase/README.md](supabase/README.md)에 있습니다.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| 표 | 읽기 | 쓰기 |
+|---|---|---|
+| profiles | 누구나(이메일 열 제외) | 본인 행, 허용한 열만. 역할은 한 번만 |
+| projects | 누구나(삭제 안 된 행) | 의뢰인만 등록, 본인만 수정, 상태 열은 서버 함수만 |
+| applications | 지원자 본인과 그 프로젝트 의뢰인 | 프리랜서가 모집 중인 남의 프로젝트에 1회 |
+| contracts, payments | 계약 당사자 | 서버 함수만 |
+| reviews | 누구나 | 완료 계약의 당사자가 상대에게 1회, 수정 없음 |
+| notifications | 받는 사람 | 읽음 시각만 |
+| bookmarks | 본인 | 본인 것 |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 보안 점검
+
+- `.env*` 파일은 커밋하지 않습니다(`.gitignore`). `.env.example`만 저장소에 있습니다.
+- 비밀 키(Supabase secret, 토스 시크릿, AI 키)는 브라우저 코드와 `NEXT_PUBLIC_` 변수에 없습니다.
+- 결제 금액은 서버가 계약 금액과 대조한 뒤 승인합니다.
