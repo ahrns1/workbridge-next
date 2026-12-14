@@ -138,9 +138,10 @@ async function Detail({ params, searchParams }: {
         </section>
         {!isOwner && <ApplyArea p={p} userId={user?.id ?? null} />}
         {isOwner && (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Link href={`/me/projects/${p.id}`} className={buttonVariants({ size: "sm" })}>지원자 관리</Link>
             {editable && <Link href={`/projects/${p.id}/edit`} className={buttonVariants({ variant: "outline", size: "sm" })}>수정</Link>}
+            <Link href={`/projects/${p.id}/estimate`} className={buttonVariants({ variant: "outline", size: "sm" })}>AI 단가 분석</Link>
             {editable && <DeleteProjectButton id={p.id} />}
           </div>
         )}

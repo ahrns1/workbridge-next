@@ -1,8 +1,8 @@
--- 다른 계정 RLS 시험 (RFP 8.1-2)와 지원 처리 시험 (RFP 3.2.4, 3.3). 83개 항목.
+-- 다른 계정 RLS 시험 (RFP 8.1-2)와 지원 처리 시험 (RFP 3.2.4, 3.3). 86개 항목.
 -- 실행: npx supabase db query --remote --yes -f supabase/tests/rls_check.sql
 -- auth.users의 앞 세 계정을 A(의뢰인), B, C(프리랜서)로 쓴다. 계정은 3개 이상 있어야 한다.
 -- 모든 변경은 트랜잭션 안에서 하고, 끝에 결과를 오류(RESULT_B)로 내보내 전부 되돌린다. 서버에 남는 것은 없다.
--- 판정: 결과에 FAIL 줄이 없고 lines=83이면 통과다.
+-- 판정: 결과에 FAIL 줄이 없고 lines=86이면 통과다.
 begin;
 create or replace function pg_temp.as_user(uid uuid) returns void language plpgsql as $f$
 begin
@@ -361,6 +361,18 @@ begin
   exception when others then r := r || 'T82 ok no cancel after signing: ' || sqlstate || E'\n'; end; reset role;
   perform pg_temp.as_user(c); select count(*) into n from public.payments where contract_id = ct3; reset role;
   r := r || case when n = 0 then 'T83 ok non-party cannot see payment' else 'T83 FAIL ' || n end || E'\n';
+  -- 마이그레이션 20261214000002: AI 단가 분석 결과
+  perform pg_temp.as_user(a);
+  insert into public.ai_estimates (project_id, client_id, model, summary, items, total_amount)
+  values (p, a, 'test', '요약', '[{"name":"로그인","description":"x","amount":100000,"reason":"y"}]'::jsonb, 100000);
+  reset role; r := r || 'T84 ok owner saves estimate' || E'\n';
+  begin perform pg_temp.as_user(b);
+    insert into public.ai_estimates (project_id, client_id, model, summary, items, total_amount)
+    values (p, b, 'test', '요약', '[{"name":"x"}]'::jsonb, 1);
+    r := r || 'T85 FAIL non-owner saved estimate' || E'\n';
+  exception when others then r := r || 'T85 ok non-owner cannot save: ' || sqlstate || E'\n'; end; reset role;
+  perform pg_temp.as_user(c); select count(*) into n from public.ai_estimates; reset role;
+  r := r || case when n = 0 then 'T86 ok others cannot read estimate' else 'T86 FAIL ' || n end || E'\n';
   raise exception 'done';
 exception when others then
   raise exception 'RESULT_B%', E'\n' || (select coalesce(string_agg(l, E'\n'),'') from regexp_split_to_table(r, E'\n') l where l ~ 'FAIL|T8') || E'\nlines=' || (select count(*) from regexp_split_to_table(r, E'\n') l where l <> '') || 'last error: ' || sqlstate || ' ' || sqlerrm;

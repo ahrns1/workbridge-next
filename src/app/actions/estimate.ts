@@ -1,0 +1,97 @@
+"use server";
+// AI 단가 분석(RFP 3.5): 의뢰인이 자기 프로젝트의 요구사항을 단위 기능으로 나누고 기능별 단가와 근거, 총액을 받는다.
+// - AI 호출은 서버에서만 한다(Vercel AI SDK). 키(GOOGLE_GENERATIVE_AI_API_KEY)는 서버 환경변수이고 브라우저로 가지 않는다.
+// - 응답은 zod 스키마로 검사한다. 형식이 틀리면 저장하지 않고 다시 시도하라고 안내한다.
+// - 예산 반영은 프로젝트 수정과 같은 규칙을 지난다(지원자가 생기면 DB 트리거가 막는다).
+import "server-only";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { generateText, Output } from "ai";
+import { google } from "@ai-sdk/google";
+import { createClient } from "@/lib/supabase/server";
+import { getUser } from "@/lib/auth";
+import { MANWON, PROJECT_COLUMNS, isEditableStatus, isUuid, type ProjectRow } from "@/lib/projects";
+import { EstimateResult, budgetRange, totalOf } from "@/lib/estimate";
+import type { FormState } from "./auth";
+
+const MODEL = process.env.AI_MODEL || "gemini-3.5-flash";
+
+async function ownProject(id: string): Promise<{ userId: string; project: ProjectRow }> {
+  const back = `/projects/${id}/estimate`;
+  if (!isUuid(id)) redirect("/me/projects");
+  const user = await getUser();
+  if (!user) redirect(`/login?next=${encodeURIComponent(back)}`);
+  const supabase = await createClient();
+  const { data } = await supabase.from("project_list").select(PROJECT_COLUMNS).eq("id", id).maybeSingle();
+  const project = data as ProjectRow | null;
+  if (!project || project.deleted_at || project.client_id !== user.id) redirect(`/projects/${id}?error=forbidden`);
+  return { userId: user.id, project };
+}
+
+function prompt(p: ProjectRow): string {
+  return [
+    "당신은 한국 IT 외주 시장의 견적 담당자입니다. 아래 프로젝트를 프리랜서 한 명이 맡는다고 보고 견적을 냅니다.",
+    "1) 요구사항을 서로 겹치지 않는 단위 기능 3~12개로 나눕니다. 기획, 디자인, 개발, 시험처럼 공정도 필요하면 기능으로 넣습니다.",
+    "2) 기능마다 단가(원, 정수)와 근거(예상 작업 시간 x 시간당 단가, 난이도)를 적습니다. 2026년 한국 프리랜서 시장 시세를 기준으로 합니다.",
+    "3) summary에는 범위 요약과 견적의 전제(포함하지 않는 것)를 두세 문장으로 적습니다.",
+    "모든 글은 한국어로 씁니다. 설명 문장에 없는 기능을 지어내지 않습니다.",
+    "",
+    `제목: ${p.title}`,
+    `카테고리: ${p.category}`,
+    `필요 기술: ${p.skills.join(", ")}`,
+    `예상 기간: ${p.duration_days}일`,
+    `현재 예산: ${Math.round(p.budget_min / MANWON)}만 원 ~ ${Math.round(p.budget_max / MANWON)}만 원`,
+    `설명:\n${p.description}`,
+  ].join("\n");
+}
+
+export async function runEstimate(_prev: FormState, fd: FormData): Promise<FormState> {
+  const id = String(fd.get("project_id") ?? "");
+  const { userId, project } = await ownProject(id);
+  if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
+    return { error: "AI 분석 설정(서버 키)이 아직 없습니다. 운영자에게 문의해 주세요." };
+  }
+
+  let result: EstimateResult;
+  try {
+    const { output } = await generateText({
+      model: google(MODEL),
+      output: Output.object({ schema: EstimateResult }),
+      prompt: prompt(project),
+      maxRetries: 1,
+    });
+    result = EstimateResult.parse(output);
+  } catch (e) {
+    console.error("estimate failed", e instanceof Error ? e.name : "unknown");
+    return { error: "분석 결과의 형식이 맞지 않거나 AI 응답이 없어 저장하지 않았습니다. 잠시 뒤 다시 시도해 주세요." };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("ai_estimates").insert({
+    project_id: project.id, client_id: userId, model: MODEL,
+    summary: result.summary, items: result.items, total_amount: totalOf(result.items),
+  }).select("id").single();
+  if (error || !data) return { error: "분석 결과를 저장하지 못했습니다. 다시 시도해 주세요." };
+  revalidatePath(`/projects/${project.id}/estimate`);
+  redirect(`/projects/${project.id}/estimate?id=${data.id}`);
+}
+
+export async function applyEstimateBudget(fd: FormData): Promise<void> {
+  const id = String(fd.get("project_id") ?? "");
+  const estimateId = String(fd.get("estimate_id") ?? "");
+  const { userId, project } = await ownProject(id);
+  const back = `/projects/${id}/estimate?id=${estimateId}`;
+  if (!isUuid(estimateId)) redirect(back);
+  if (!isEditableStatus(project.status) || (project.applicant_count ?? 0) > 0) redirect(`${back}&error=locked`);
+  const supabase = await createClient();
+  const { data: est } = await supabase.from("ai_estimates").select("total_amount")
+    .eq("id", estimateId).eq("project_id", id).eq("client_id", userId).maybeSingle();
+  if (!est) redirect(back);
+  const range = budgetRange(est.total_amount);
+  const { error } = await supabase.from("projects")
+    .update({ budget_min: range.min * MANWON, budget_max: range.max * MANWON }).eq("id", id).eq("client_id", userId);
+  if (error) redirect(`${back}&error=locked`);
+  revalidatePath(`/projects/${id}`);
+  revalidatePath("/projects");
+  redirect(`/projects/${id}?updated=1`);
+}
