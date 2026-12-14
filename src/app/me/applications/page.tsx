@@ -20,7 +20,14 @@ type Row = {
   decided_at: string | null;
   project_id: string;
   project: { title: string; deleted_at: string | null } | null;
+  contract: { id: string } | { id: string }[] | null;
 };
+
+// 수락된 지원의 계약 id. 금액 거부 뒤 새 계약은 다른 지원에 생기므로 지원마다 계약은 하나다.
+function contractOf(a: Row): string | null {
+  const c = Array.isArray(a.contract) ? a.contract[0] : a.contract;
+  return c?.id ?? null;
+}
 
 const TONE: Record<ApplicationStatus, string> = {
   pending: "border-border",
@@ -35,7 +42,7 @@ async function ApplicationList({ searchParams }: { searchParams: PageProps<"/me/
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("applications")
-    .select("id, status, cover_letter, proposed_amount, proposed_days, created_at, decided_at, project_id, project:projects(title, deleted_at)")
+    .select("id, status, cover_letter, proposed_amount, proposed_days, created_at, decided_at, project_id, project:projects(title, deleted_at), contract:contracts(id)")
     .eq("freelancer_id", user.id)
     .order("created_at", { ascending: false });
   const rows = (data as Row[] | null) ?? [];
@@ -68,6 +75,9 @@ async function ApplicationList({ searchParams }: { searchParams: PageProps<"/me/
                 예상 단가 {formatManwon(a.proposed_amount)} · 예상 기간 {a.proposed_days}일 · 지원일 {formatDate(a.created_at)}
                 {a.decided_at && ` · 처리일 ${formatDate(a.decided_at)}`}
               </p>
+              {a.status === "accepted" && contractOf(a) && (
+                <Link href={`/contracts/${contractOf(a)}`} className={buttonVariants({ size: "sm" }) + " self-start"}>계약 진행하기</Link>
+              )}
               <details className="text-sm">
                 <summary className="cursor-pointer text-muted-foreground">자기소개 보기</summary>
                 <p className="mt-2 whitespace-pre-wrap leading-relaxed">{a.cover_letter}</p>

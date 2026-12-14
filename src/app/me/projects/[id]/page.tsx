@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { APPLICATION_STATUS_LABEL, type ApplicationStatus } from "@/lib/applications";
 import { DEAL_LABEL, PROJECT_COLUMNS, formatBudget, formatDate, formatManwon, isUuid, type ProjectRow } from "@/lib/projects";
 import { PhaseBadge } from "@/components/project-card";
+import { buttonVariants } from "@/components/ui/button";
 import { CloseRecruitmentButton, DecideButtons } from "./decide-buttons";
 
 export const metadata = { title: "지원자 관리 | 워크브릿지" };
@@ -19,7 +20,7 @@ type AppRow = {
   proposed_amount: number;
   proposed_days: number;
   created_at: string;
-  freelancer: { name: string; skills: string[]; career_years: number | null; hourly_rate: number | null; portfolio_url: string | null } | null;
+  freelancer: { id: string; name: string; skills: string[]; career_years: number | null; hourly_rate: number | null; portfolio_url: string | null } | null;
 };
 
 const DONE: Record<string, string> = {
@@ -48,9 +49,12 @@ async function Manage({ params, searchParams }: {
   if (p.client_id !== user.id) redirect("/me/projects?error=forbidden");
 
   const { data: appData, error } = await supabase.from("applications")
-    .select("id, status, cover_letter, proposed_amount, proposed_days, created_at, freelancer:profiles(name, skills, career_years, hourly_rate, portfolio_url)")
+    .select("id, status, cover_letter, proposed_amount, proposed_days, created_at, freelancer:profiles(id, name, skills, career_years, hourly_rate, portfolio_url)")
     .eq("project_id", id).order("created_at", { ascending: true });
   const apps = (appData as AppRow[] | null) ?? [];
+  // 진행 중인 계약(금액 거부와 취소 제외)이 있으면 계약 화면으로 가는 버튼을 보인다.
+  const { data: contractRow } = await supabase.from("contracts").select("id").eq("project_id", id)
+    .not("status", "in", "(amount_declined,cancelled)").order("created_at", { ascending: false }).limit(1).maybeSingle();
   const pendingCount = apps.filter((a) => a.status === "pending").length;
   const canDecide = p.phase === "open";
   const done = typeof sp.done === "string" ? DONE[sp.done] : undefined;
@@ -69,6 +73,9 @@ async function Manage({ params, searchParams }: {
         <p className="text-sm text-muted-foreground">예산 {formatBudget(p.budget_min, p.budget_max)} · 모집 {formatDate(p.recruit_start_at)} ~ {formatDate(p.recruit_end_at)}</p>
         {p.status === "recruiting" && (
           <div className="pt-1"><CloseRecruitmentButton projectId={p.id} pending={pendingCount} /></div>
+        )}
+        {contractRow && (
+          <Link href={`/contracts/${contractRow.id}`} className={buttonVariants({ size: "sm" }) + " self-start"}>계약 진행하기</Link>
         )}
       </section>
 
@@ -91,7 +98,7 @@ async function Manage({ params, searchParams }: {
               return (
                 <li key={a.id} className="flex flex-col gap-3 rounded-xl border border-border p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold">{name}</span>
+                    {a.freelancer ? <Link href={`/users/${a.freelancer.id}`} className="font-semibold hover:underline">{name}</Link> : <span className="font-semibold">{name}</span>}
                     <span className="rounded-md border border-border px-2 py-0.5 text-xs" data-testid="application-status">{APPLICATION_STATUS_LABEL[a.status]}</span>
                   </div>
                   <p className="text-sm text-muted-foreground">

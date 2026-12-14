@@ -1,8 +1,8 @@
--- 다른 계정 RLS 시험 (RFP 8.1-2)와 지원 처리 시험 (RFP 3.2.4, 3.3). 63개 항목.
+-- 다른 계정 RLS 시험 (RFP 8.1-2)와 지원 처리 시험 (RFP 3.2.4, 3.3). 83개 항목.
 -- 실행: npx supabase db query --remote --yes -f supabase/tests/rls_check.sql
 -- auth.users의 앞 세 계정을 A(의뢰인), B, C(프리랜서)로 쓴다. 계정은 3개 이상 있어야 한다.
 -- 모든 변경은 트랜잭션 안에서 하고, 끝에 결과를 오류(RESULT_B)로 내보내 전부 되돌린다. 서버에 남는 것은 없다.
--- 판정: 결과에 FAIL 줄이 없고 lines=63이면 통과다.
+-- 판정: 결과에 FAIL 줄이 없고 lines=83이면 통과다.
 begin;
 create or replace function pg_temp.as_user(uid uuid) returns void language plpgsql as $f$
 begin
@@ -19,6 +19,7 @@ do $t$
 declare
   a uuid; b uuid; c uuid; p uuid; q uuid; q2 uuid; ct uuid; r text := ''; r2 text; n int;
   p3 uuid; p4 uuid; p5 uuid; p6 uuid; x uuid;
+  ct3 uuid; ct7 uuid; ct8 uuid; p7 uuid; oid text; oid2 text; amt int;
 begin
   select id into a from auth.users order by created_at, id limit 1;
   select id into b from auth.users order by created_at, id offset 1 limit 1;
@@ -276,9 +277,93 @@ begin
   select (select status from public.applications where project_id = p6 and freelancer_id = b) || ',' ||
          (select count(*) from public.notifications where project_id = p6 and user_id = b and type = 'project_closed') into r2;
   r := r || case when r2 = 'deadline_rejected,1' then 'T63 ok soft delete closes pending' else 'T63 FAIL ' || coalesce(r2, 'null') end || E'\n';
+  -- 마이그레이션 20261214000001: 계약, 결제, 에스크로, 리뷰 태그
+  select id into ct3 from public.contracts where project_id = p3;
+  select coalesce(status, 'none') || ',' || coalesce(agreed_amount::text, 'null') into r2 from public.contracts where id = ct3;
+  r := r || case when ct3 is not null and r2 = 'amount_proposed,null' then 'T64 ok accept creates contract' else 'T64 FAIL ' || coalesce(r2, 'no contract') end || E'\n';
+  begin perform pg_temp.as_user(b); perform public.propose_amount(ct3, 1500000, 5);
+    r := r || 'T65 FAIL freelancer proposed' || E'\n';
+  exception when others then r := r || 'T65 ok only client proposes: ' || sqlstate || E'\n'; end; reset role;
+  perform pg_temp.as_user(a); perform public.propose_amount(ct3, 1500000, 5); reset role;
+  select count(*) into n from public.notifications where contract_id = ct3 and user_id = b and type = 'amount_proposed';
+  r := r || case when n = 1 then 'T66 ok amount proposed and notified' else 'T66 FAIL notifs ' || n end || E'\n';
+  begin perform pg_temp.as_user(c); perform public.sign_contract(ct3);
+    r := r || 'T67 FAIL non-party touched contract' || E'\n';
+  exception when others then r := r || 'T67 ok non-party blocked: ' || sqlstate || E'\n'; end; reset role;
+  perform pg_temp.as_user(b); select public.respond_amount(ct3, true) into r2; reset role;
+  r := r || case when r2 = 'awaiting_signature' then 'T68 ok freelancer agreed' else 'T68 FAIL ' || coalesce(r2, 'null') end || E'\n';
+  perform pg_temp.as_user(a); select public.sign_contract(ct3) into r2; reset role;
+  perform pg_temp.as_user(b); select r2 || ',' || public.sign_contract(ct3) into r2; reset role;
+  r := r || case when r2 = 'awaiting_signature,awaiting_payment' then 'T69 ok both signed' else 'T69 FAIL ' || coalesce(r2, 'null') end || E'\n';
+  begin perform pg_temp.as_user(b); perform public.prepare_payment(ct3);
+    r := r || 'T70 FAIL freelancer prepared payment' || E'\n';
+  exception when others then r := r || 'T70 ok only client pays: ' || sqlstate || E'\n'; end; reset role;
+  perform pg_temp.as_user(a); select order_id, amount into oid, amt from public.prepare_payment(ct3); select order_id into oid2 from public.prepare_payment(ct3); reset role;
+  r := r || case when amt = 1500000 and oid = oid2 then 'T71 ok server sets amount and reuses order' else 'T71 FAIL ' || coalesce(amt::text, 'null') || ' same=' || (oid = oid2)::text end || E'\n';
+  begin perform pg_temp.as_user(a); perform public.complete_payment(oid, 'pk', 1500000);
+    r := r || 'T72 FAIL user completed payment' || E'\n';
+  exception when others then r := r || 'T72 ok complete_payment server only: ' || sqlstate || E'\n'; end; reset role;
+  set local role service_role; perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  begin perform public.complete_payment(oid, 'pk', 100);
+    r := r || 'T73 FAIL wrong amount accepted' || E'\n';
+  exception when others then r := r || 'T73 ok amount mismatch blocked: ' || sqlstate || E'\n'; end;
+  perform public.complete_payment(oid, 'pk-test', 1500000);
+  perform public.complete_payment(oid, 'pk-test', 1500000);
+  reset role;
+  select (select status from public.contracts where id = ct3) || ',' || (select status from public.projects where id = p3) || ',' ||
+         (select string_agg(status || '/' || escrow_status, ' ') from public.payments where contract_id = ct3 and status = 'done') || ',' ||
+         (select count(*) from public.notifications where contract_id = ct3 and type = 'payment_done') into r2;
+  r := r || case when r2 = 'in_progress,in_progress,done/held,1' then 'T74 ok payment held once' else 'T74 FAIL ' || coalesce(r2, 'null') end || E'\n';
+  begin perform pg_temp.as_user(a); perform public.request_delivery(ct3);
+    r := r || 'T75 FAIL client requested delivery' || E'\n';
+  exception when others then r := r || 'T75 ok only freelancer delivers: ' || sqlstate || E'\n'; end; reset role;
+  perform pg_temp.as_user(b); perform public.request_delivery(ct3); reset role;
+  perform pg_temp.as_user(a); select public.approve_completion(ct3) into r2; reset role;
+  select r2 || ',' || (select status from public.projects where id = p3) || ',' ||
+         (select escrow_status || '/' || fee_amount || '/' || payout_amount from public.payments where contract_id = ct3 and status = 'done') into r2;
+  r := r || case when r2 = 'completed,completed,released/150000/1350000' then 'T76 ok completed with 10% fee' else 'T76 FAIL ' || coalesce(r2, 'null') end || E'\n';
+  begin perform pg_temp.as_user(a);
+    insert into public.reviews (contract_id, reviewer_id, reviewee_id, rating, content, tags) values (ct3, a, b, 5, 'x', array['해킹']);
+    r := r || 'T77 FAIL tag outside list' || E'\n';
+  exception when others then r := r || 'T77 ok tag list enforced: ' || sqlstate || E'\n'; end; reset role;
+  perform pg_temp.as_user(a);
+  insert into public.reviews (contract_id, reviewer_id, reviewee_id, rating, content, tags) values (ct3, a, b, 5, '좋아요', array['일정을 잘 지켜요']);
+  reset role;
+  select count(*) into n from public.notifications where user_id = b and type = 'review_received' and contract_id = ct3;
+  r := r || case when n = 1 then 'T78 ok review with tag notified' else 'T78 FAIL ' || n end || E'\n';
+  -- 금액 거부: 지원 거절, 프로젝트 모집 중 복귀
+  perform pg_temp.as_user(a);
+  insert into public.projects (client_id, title, description, category, skills, budget_min, budget_max, duration_days, recruit_end_at)
+  values (a, '처리7', '설명', '웹 개발', array['React'], 100, 200, 10, now() + interval '7 days') returning id into p7;
+  reset role;
+  perform pg_temp.as_user(b); insert into public.applications (project_id, freelancer_id, cover_letter, proposed_amount, proposed_days) values (p7, b, 'B7', 150, 5); reset role;
+  perform pg_temp.as_user(a); perform public.decide_application(ap.id, true) from public.applications ap where ap.project_id = p7 and ap.freelancer_id = b; reset role;
+  select id into ct7 from public.contracts where project_id = p7;
+  perform pg_temp.as_user(a); perform public.propose_amount(ct7, 50000, 3); reset role;
+  perform pg_temp.as_user(b); perform public.respond_amount(ct7, false); reset role;
+  select (select status from public.contracts where id = ct7) || ',' ||
+         (select status from public.applications where project_id = p7 and freelancer_id = b) || ',' ||
+         (select status from public.projects where id = p7) || ',' ||
+         (select count(*) from public.notifications where contract_id = ct7 and user_id = a and type = 'amount_declined') into r2;
+  r := r || case when r2 = 'amount_declined,rejected,recruiting,1' then 'T79 ok decline returns to recruiting' else 'T79 FAIL ' || coalesce(r2, 'null') end || E'\n';
+  -- 다시 수락하고 서명 전 취소
+  perform pg_temp.as_user(c); insert into public.applications (project_id, freelancer_id, cover_letter, proposed_amount, proposed_days) values (p7, c, 'C7', 150, 5); reset role;
+  perform pg_temp.as_user(a); perform public.decide_application(ap.id, true) from public.applications ap where ap.project_id = p7 and ap.freelancer_id = c; reset role;
+  select id into ct8 from public.contracts where project_id = p7 and freelancer_id = c;
+  begin perform pg_temp.as_user(c); perform public.cancel_contract(ct8);
+    r := r || 'T80 FAIL freelancer cancelled' || E'\n';
+  exception when others then r := r || 'T80 ok only client cancels: ' || sqlstate || E'\n'; end; reset role;
+  perform pg_temp.as_user(a); perform public.cancel_contract(ct8); reset role;
+  select (select status from public.contracts where id = ct8) || ',' || (select status from public.projects where id = p7) into r2;
+  r := r || case when r2 = 'cancelled,cancelled' then 'T81 ok cancelled before signing' else 'T81 FAIL ' || coalesce(r2, 'null') end || E'\n';
+  begin perform pg_temp.as_user(a); perform public.cancel_contract(ct3);
+    r := r || 'T82 FAIL cancelled after completion' || E'\n';
+  exception when others then r := r || 'T82 ok no cancel after signing: ' || sqlstate || E'\n'; end; reset role;
+  perform pg_temp.as_user(c); select count(*) into n from public.payments where contract_id = ct3; reset role;
+  r := r || case when n = 0 then 'T83 ok non-party cannot see payment' else 'T83 FAIL ' || n end || E'\n';
   raise exception 'done';
 exception when others then
-  raise exception 'RESULT_B%', E'\n' || (select coalesce(string_agg(l, E'\n'),'') from regexp_split_to_table(r, E'\n') l where l ~ 'FAIL|T5|T6') || E'\nlines=' || (select count(*) from regexp_split_to_table(r, E'\n') l where l <> '') || 'last error: ' || sqlstate || ' ' || sqlerrm;
+  raise exception 'RESULT_B%', E'\n' || (select coalesce(string_agg(l, E'\n'),'') from regexp_split_to_table(r, E'\n') l where l ~ 'FAIL|T8') || E'\nlines=' || (select count(*) from regexp_split_to_table(r, E'\n') l where l <> '') || 'last error: ' || sqlstate || ' ' || sqlerrm;
 end $t$;
 
 

@@ -27,6 +27,8 @@ async function HeaderMenu() {
       {me?.role === "client" && <Link className={link} href="/projects/new">프로젝트 등록</Link>}
       {me?.role === "client" && <Link className={link} href="/me/projects">내 프로젝트</Link>}
       {me?.role === "freelancer" && <Link className={link} href="/me/applications">내 지원 현황</Link>}
+      <Link className={link} href="/me/contracts">내 계약</Link>
+      <Link className={link} href="/me/payments">결제 내역</Link>
       <Link className={link} href="/me/bookmarks">북마크</Link>
       <Link className={link} href="/notifications" aria-label={unread ? `알림, 읽지 않음 ${unread}개` : "알림"}>
         알림{unread > 0 && <span className="ml-1 rounded-full bg-destructive px-1.5 text-xs text-white">{unread}</span>}

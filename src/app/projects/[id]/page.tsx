@@ -120,7 +120,7 @@ async function Detail({ params, searchParams }: {
             <h1 className="text-2xl font-bold">{p.title}</h1>
             <BookmarkToggle projectId={p.id} userId={user?.id ?? null} />
           </div>
-          <p className="text-sm text-muted-foreground">의뢰인 {p.client_name || "이름 없음"}</p>
+          <p className="text-sm text-muted-foreground">의뢰인 <Link href={`/users/${p.client_id}`} className="hover:underline">{p.client_name || "이름 없음"}</Link></p>
         </header>
         <dl className="grid grid-cols-2 gap-3 rounded-xl border border-border p-4 text-sm sm:grid-cols-4">
           <div><dt className="text-muted-foreground">예산</dt><dd className="font-medium">{formatBudget(p.budget_min, p.budget_max)}</dd></div>

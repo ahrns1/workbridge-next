@@ -1,4 +1,4 @@
-// 알림 목록(RFP 3.3): 알림 5종. 누르면 읽음으로 바뀌고 해당 화면으로 간다. 모두 읽음 버튼.
+// 알림 목록(RFP 3.3): 지원 알림 5종과 계약 단계 알림. 누르면 읽음으로 바뀌고 해당 화면으로 간다. 모두 읽음 버튼.
 // 알림은 RLS로 본인 것만 읽힌다. 헤더의 읽지 않음 숫자와 같은 값을 쓴다.
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
@@ -8,7 +8,10 @@ import { Button } from "@/components/ui/button";
 
 export const metadata = { title: "알림 | 워크브릿지" };
 
-type NotificationType = "application_received" | "application_accepted" | "application_rejected" | "application_auto_rejected" | "project_closed";
+type NotificationType =
+  | "application_received" | "application_accepted" | "application_rejected" | "application_auto_rejected" | "project_closed"
+  | "amount_proposed" | "amount_agreed" | "amount_declined" | "contract_signed" | "contract_cancelled"
+  | "payment_done" | "delivery_requested" | "contract_completed" | "review_received";
 
 const MESSAGE: Record<NotificationType, string> = {
   application_received: "새 지원자가 있습니다.",
@@ -16,6 +19,15 @@ const MESSAGE: Record<NotificationType, string> = {
   application_rejected: "지원이 거절되었습니다.",
   application_auto_rejected: "다른 지원자가 수락되어 지원이 마감되었습니다.",
   project_closed: "모집이 마감되어 지원이 종료되었습니다.",
+  amount_proposed: "의뢰인이 합의 금액을 제시했습니다. 동의하거나 거부해 주세요.",
+  amount_agreed: "프리랜서가 금액에 동의했습니다. 계약서에 서명해 주세요.",
+  amount_declined: "프리랜서가 금액을 거부했습니다. 프로젝트가 다시 모집 중입니다.",
+  contract_signed: "상대방이 계약서에 서명했습니다.",
+  contract_cancelled: "의뢰인이 계약을 취소했습니다.",
+  payment_done: "의뢰인이 결제를 마쳤습니다. 작업을 시작해 주세요.",
+  delivery_requested: "프리랜서가 납품을 요청했습니다. 확인하고 완료 승인해 주세요.",
+  contract_completed: "완료 승인되어 정산되었습니다. 리뷰를 남겨 주세요.",
+  review_received: "새 리뷰를 받았습니다.",
 };
 
 type Row = {
