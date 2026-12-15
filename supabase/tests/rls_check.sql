@@ -400,6 +400,9 @@ begin
   values (a, '처리9', '설명', '웹 개발', array['React'], 100, 200, 10, now() + interval '7 days') returning id into x;
   reset role;
   perform pg_temp.as_user(b); insert into public.applications (project_id, freelancer_id, cover_letter, proposed_amount, proposed_days) values (x, b, 'B9', 150, 5); reset role;
+  -- C는 지원 뒤 거절된다(대기 아님). 기간이 바뀌어도 C에게는 알림이 가지 않아야 한다(T91).
+  perform pg_temp.as_user(c); insert into public.applications (project_id, freelancer_id, cover_letter, proposed_amount, proposed_days) values (x, c, 'C9', 160, 6); reset role;
+  perform pg_temp.as_user(a); perform public.decide_application(ap.id, false) from public.applications ap where ap.project_id = x and ap.freelancer_id = c; reset role;
   perform pg_temp.as_user(a); update public.projects set title = '처리9 제목만', skills = array['React', 'SQL'] where id = x; reset role;
   select count(*) into n from public.notifications where project_id = x and type = 'project_terms_changed';
   r := r || case when n = 0 then 'T89 ok non-core edit sends no notice' else 'T89 FAIL ' || n end || E'\n';
@@ -407,8 +410,9 @@ begin
   select count(*) into n from public.notifications
     where project_id = x and type = 'project_terms_changed' and user_id = b and link = '/projects/' || x::text;
   r := r || case when n = 1 then 'T90 ok duration change notifies applicant' else 'T90 FAIL ' || n end || E'\n';
-  select count(*) into n from public.notifications where project_id = x and type = 'project_terms_changed' and user_id <> b;
-  r := r || case when n = 0 then 'T91 ok only pending applicant notified' else 'T91 FAIL ' || n end || E'\n';
+  select (select status from public.applications where project_id = x and freelancer_id = c) || ',' ||
+         (select count(*) from public.notifications where project_id = x and type = 'project_terms_changed' and user_id <> b) into r2;
+  r := r || case when r2 = 'rejected,0' then 'T91 ok rejected applicant and others not notified' else 'T91 FAIL ' || coalesce(r2, 'null') end || E'\n';
   raise exception 'done';
 exception when others then
   raise exception 'RESULT_B%', E'\n' || (select coalesce(string_agg(l, E'\n'),'') from regexp_split_to_table(r, E'\n') l where l ~ 'FAIL|T8|T9') || E'\nlines=' || (select count(*) from regexp_split_to_table(r, E'\n') l where l <> '') || 'last error: ' || sqlstate || ' ' || sqlerrm;
