@@ -31,7 +31,7 @@
 | 세션 | `@supabase/ssr` 서버용과 브라우저용 클라이언트, `src/proxy.ts`에서 세션 갱신 | 서버 렌더링과 브라우저가 같은 세션을 읽는다 |
 | 화면 | Tailwind CSS, shadcn/ui, Pretendard | |
 | 결제 | 토스페이먼츠 테스트 환경, Supabase 서버 함수 `pay-confirm` | 클라이언트 키만 브라우저에 두고, 승인은 서버 함수가 금액을 대조한 뒤 한다. 시크릿 키는 함수 비밀에만 있다 |
-| AI | Vercel AI SDK(`generateText` + `Output.object`), Gemini, zod | 서버 액션에서만 호출하고, 구조 검증을 통과한 결과만 저장한다 |
+| AI | Vercel AI SDK(`generateText` + `Output.object`), Gemini, zod | 서버 액션에서만 호출하고, 구조 검증을 통과한 결과만 저장한다. 주 모델이 붐비면(429, 5xx) 대체 모델로 넘기고, 최대 3분에서 끊는다 |
 | 배포 | Vercel(GitHub 연결 자동 배포) | |
 
 ## 폴더 구조

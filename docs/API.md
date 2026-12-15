@@ -285,10 +285,12 @@
 | 항목 | 내용 |
 |---|---|
 | 입력 | `project_id` |
-| 출력 | `redirect("/projects/{id}/estimate?id={분석}")` 또는 `{ error }`(키 없음, 형식 불일치, 저장 실패) |
+| 출력 | `redirect("/projects/{id}/estimate?id={분석}")` 또는 `{ error }`(키 없음, 하루 상한, 두 모델 모두 붐빔, 3분 초과, 형식 불일치나 영구 오류, 저장 실패) |
 | 인증 | 세션 필수 |
 | 권한 | 프로젝트를 등록한 의뢰인만(서버 검사와 RLS) |
-| 부수 효과 | 프로젝트마다 24시간 5회 상한. Vercel AI SDK `generateText` + `Output.object`(zod 스키마)로 Gemini를 서버에서 호출한다. 키 `GOOGLE_GENERATIVE_AI_API_KEY`는 서버 환경변수다. 응답을 스키마로 다시 검사하고, 총액은 기능별 단가의 합으로 서버가 계산한다. 통과한 결과만 `ai_estimates`에 저장 |
+| 부수 효과 | 프로젝트마다 24시간 5회 상한. Vercel AI SDK `generateText` + `Output.object`(zod 스키마)로 Gemini를 서버에서 호출한다. 키 `GOOGLE_GENERATIVE_AI_API_KEY`는 서버 환경변수다. 응답을 스키마로 다시 검사하고, 총액은 기능별 단가의 합으로 서버가 계산한다. 통과한 결과만 `ai_estimates`에 저장하고, `model` 열에는 실제로 답한 모델을 적는다 |
+| 모델과 시간 | 주 모델 `AI_MODEL`(기본 `gemini-3.8-flash`), 대체 모델 `AI_FALLBACK_MODEL`(기본 `gemini-3.6-flash`). 추론 단계 `low`. 호출마다 일시 오류는 2번까지 다시 부른다. 두 모델이 함께 쓰는 상한 170초, 화면 서버 함수 상한 180초(`maxDuration`) |
+| 오류 분류 | 상태 코드로 나눈다. 일시 오류(429, 5xx)면 대체 모델로 한 번 더 부른다. 영구 오류(400, 401, 403 등)는 넘기지 않고 로그 `estimate failed <모델> status=<코드>`에 원문 앞 300자를 남긴다 |
 
 ### 9.2 `applyEstimateBudget` (Server Action)
 
