@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import { signIn, type FormState } from "@/app/actions/auth";
 import { createClient } from "@/lib/supabase/client";
@@ -16,6 +16,16 @@ export function LoginForm({ next, errorKey }: { next: string; errorKey: string |
   const [state, action, pending] = useActionState<FormState, FormData>(signIn, {});
   const [googlePending, setGooglePending] = useState(false);
   const [googleError, setGoogleError] = useState<string | null>(null);
+
+  // Google 화면에서 브라우저 뒤로 가기로 돌아오면 브라우저가 저장한 화면이 그대로 열려
+  // 버튼이 "Google로 이동 중"으로 멈춘다. 저장 화면에서 돌아올 때 버튼을 되돌린다.
+  useEffect(() => {
+    const reset = (e: PageTransitionEvent) => {
+      if (e.persisted) setGooglePending(false);
+    };
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
 
   async function google() {
     setGooglePending(true);

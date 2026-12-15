@@ -5,6 +5,7 @@ import { getUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { signOut } from "@/app/actions/auth";
 import { buttonVariants } from "@/components/ui/button";
+import { SignOutButton } from "@/components/sign-out-button";
 
 const link = "text-sm text-muted-foreground hover:text-foreground";
 
@@ -23,7 +24,7 @@ async function HeaderMenu() {
   const { count } = await supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null);
   const unread = count ?? 0;
   return (
-    <nav className="flex items-center gap-4 overflow-x-auto whitespace-nowrap" aria-label="내 메뉴">
+    <nav className="flex items-center gap-4 overflow-x-auto overflow-y-hidden whitespace-nowrap [scrollbar-width:none]" aria-label="내 메뉴">
       {me?.role === "client" && <Link className={link} href="/projects/new">프로젝트 등록</Link>}
       {me?.role === "client" && <Link className={link} href="/me/projects">내 프로젝트</Link>}
       {me?.role === "freelancer" && <Link className={link} href="/me/applications">내 지원 현황</Link>}
@@ -35,7 +36,7 @@ async function HeaderMenu() {
       </Link>
       <Link className={link} href="/me/profile">내 프로필</Link>
       <form action={signOut}>
-        <button type="submit" className={buttonVariants({ variant: "outline", size: "sm" })}>로그아웃</button>
+        <SignOutButton />
       </form>
     </nav>
   );
