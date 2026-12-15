@@ -106,7 +106,7 @@
 | 출력 | 성공: `redirect("/projects/{id}?updated=1")`. 실패: `{ error, step }` |
 | 인증 | 세션 필수 |
 | 권한 | 등록한 의뢰인만. 지원자가 있으면 예산과 모집 일정은 바꾸지 않는다(서버가 값을 읽지 않고, 트리거가 다시 막는다, 시험 T14, T37). 계약 단계부터는 수정 불가(T38) |
-| 부수 효과 | `projects` 갱신 |
+| 부수 효과 | `projects` 갱신. 예산, 예상 기간, 모집 일정 가운데 하나가 바뀌면 대기 중 지원자에게 `project_terms_changed` 알림(N-05, 트리거, 시험 T89~T91). 제목, 설명, 카테고리, 기술만 바뀌면 알리지 않는다 |
 
 ### 3.3 `deleteProject` (Server Action)
 
@@ -319,3 +319,4 @@
 | `delivery_requested` | 의뢰인 | `request_delivery` | `/contracts/{계약}` |
 | `contract_completed` | 프리랜서 | `approve_completion` | `/contracts/{계약}` |
 | `review_received` | 리뷰 받은 사람 | 리뷰 insert 트리거 | `/users/{사용자}` |
+| `project_terms_changed` | 대기 중 지원자 | 프로젝트 update 트리거(핵심 조건 변경) | `/projects/{프로젝트}` |

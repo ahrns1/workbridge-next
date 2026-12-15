@@ -1,4 +1,4 @@
-// 알림 목록(RFP 3.3): 지원 알림 5종과 계약 단계 알림. 누르면 읽음으로 바뀌고 해당 화면으로 간다. 모두 읽음 버튼.
+// 알림 목록(RFP 3.3): 지원 알림 5종, 계약 단계 알림, 핵심 조건 변경 알림(N-05). 누르면 읽음으로 바뀌고 해당 화면으로 간다. 모두 읽음 버튼.
 // 알림은 RLS로 본인 것만 읽힌다. 헤더의 읽지 않음 숫자와 같은 값을 쓴다.
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth";
@@ -11,7 +11,7 @@ export const metadata = { title: "알림 | 워크브릿지" };
 type NotificationType =
   | "application_received" | "application_accepted" | "application_rejected" | "application_auto_rejected" | "project_closed"
   | "amount_proposed" | "amount_agreed" | "amount_declined" | "contract_signed" | "contract_cancelled"
-  | "payment_done" | "delivery_requested" | "contract_completed" | "review_received";
+  | "payment_done" | "delivery_requested" | "contract_completed" | "review_received" | "project_terms_changed";
 
 const MESSAGE: Record<NotificationType, string> = {
   application_received: "새 지원자가 있습니다.",
@@ -28,6 +28,7 @@ const MESSAGE: Record<NotificationType, string> = {
   delivery_requested: "프리랜서가 납품을 요청했습니다. 확인하고 완료 승인해 주세요.",
   contract_completed: "완료 승인되어 정산되었습니다. 리뷰를 남겨 주세요.",
   review_received: "새 리뷰를 받았습니다.",
+  project_terms_changed: "지원한 프로젝트의 조건(예산, 기간)이 바뀌었습니다. 확인해 주세요.",
 };
 
 type Row = {

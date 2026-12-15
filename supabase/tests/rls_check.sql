@@ -1,8 +1,8 @@
--- 다른 계정 RLS 시험 (RFP 8.1-2)와 지원 처리 시험 (RFP 3.2.4, 3.3). 88개 항목.
+-- 다른 계정 RLS 시험 (RFP 8.1-2)와 지원 처리 시험 (RFP 3.2.4, 3.3). 91개 항목.
 -- 실행: npx supabase db query --remote --yes -f supabase/tests/rls_check.sql
 -- auth.users의 앞 세 계정을 A(의뢰인), B, C(프리랜서)로 쓴다. 계정은 3개 이상 있어야 한다.
 -- 모든 변경은 트랜잭션 안에서 하고, 끝에 결과를 오류(RESULT_B)로 내보내 전부 되돌린다. 서버에 남는 것은 없다.
--- 판정: 결과에 FAIL 줄이 없고 lines=88이면 통과다.
+-- 판정: 결과에 FAIL 줄이 없고 lines=91이면 통과다.
 begin;
 create or replace function pg_temp.as_user(uid uuid) returns void language plpgsql as $f$
 begin
@@ -394,9 +394,24 @@ begin
     r := r || 'T88 FAIL other key accepted' || E'\n';
   exception when others then r := r || 'T88 ok other key rejected: ' || sqlstate || E'\n'; end;
   reset role;
+  -- 마이그레이션 20261215000001: 핵심 조건 변경 알림(N-05)
+  perform pg_temp.as_user(a);
+  insert into public.projects (client_id, title, description, category, skills, budget_min, budget_max, duration_days, recruit_end_at)
+  values (a, '처리9', '설명', '웹 개발', array['React'], 100, 200, 10, now() + interval '7 days') returning id into x;
+  reset role;
+  perform pg_temp.as_user(b); insert into public.applications (project_id, freelancer_id, cover_letter, proposed_amount, proposed_days) values (x, b, 'B9', 150, 5); reset role;
+  perform pg_temp.as_user(a); update public.projects set title = '처리9 제목만', skills = array['React', 'SQL'] where id = x; reset role;
+  select count(*) into n from public.notifications where project_id = x and type = 'project_terms_changed';
+  r := r || case when n = 0 then 'T89 ok non-core edit sends no notice' else 'T89 FAIL ' || n end || E'\n';
+  perform pg_temp.as_user(a); update public.projects set duration_days = 20 where id = x; reset role;
+  select count(*) into n from public.notifications
+    where project_id = x and type = 'project_terms_changed' and user_id = b and link = '/projects/' || x::text;
+  r := r || case when n = 1 then 'T90 ok duration change notifies applicant' else 'T90 FAIL ' || n end || E'\n';
+  select count(*) into n from public.notifications where project_id = x and type = 'project_terms_changed' and user_id <> b;
+  r := r || case when n = 0 then 'T91 ok only pending applicant notified' else 'T91 FAIL ' || n end || E'\n';
   raise exception 'done';
 exception when others then
-  raise exception 'RESULT_B%', E'\n' || (select coalesce(string_agg(l, E'\n'),'') from regexp_split_to_table(r, E'\n') l where l ~ 'FAIL|T8') || E'\nlines=' || (select count(*) from regexp_split_to_table(r, E'\n') l where l <> '') || 'last error: ' || sqlstate || ' ' || sqlerrm;
+  raise exception 'RESULT_B%', E'\n' || (select coalesce(string_agg(l, E'\n'),'') from regexp_split_to_table(r, E'\n') l where l ~ 'FAIL|T8|T9') || E'\nlines=' || (select count(*) from regexp_split_to_table(r, E'\n') l where l <> '') || 'last error: ' || sqlstate || ' ' || sqlerrm;
 end $t$;
 
 
