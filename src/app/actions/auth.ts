@@ -2,6 +2,7 @@
 // 이메일 로그인, 이메일 가입, 로그아웃. 비밀번호는 Supabase Auth만 다룬다(앱 표에 저장하지 않는다).
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { pathAfterLogin } from "@/lib/auth";
 import { safeNext } from "@/lib/safe-next";
@@ -26,6 +27,8 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error || !data.user) return { error: loginErrorMessage(error?.code, error?.message ?? "") };
+  // 모든 화면이 함께 쓰는 머리글(로그인 메뉴)을 다시 그린다. 없으면 브라우저에 저장된 옛 머리글이 남는다.
+  revalidatePath("/", "layout");
   redirect(await pathAfterLogin(data.user.id, next));
 }
 
@@ -56,11 +59,14 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
   }
   // 이메일 확인을 켠 경우 세션이 없다. 확인 메일 안내를 보인다.
   if (!data.session) return { notice: `${email}로 확인 메일을 보냈습니다. 메일의 링크를 누르면 가입이 끝납니다.` };
+  revalidatePath("/", "layout");
   redirect(await pathAfterLogin(data.user!.id, "/"));
 }
 
 export async function signOut(): Promise<void> {
   const supabase = await createClient();
   await supabase.auth.signOut();
+  // 로그아웃은 서버에서 바로 끝나도, 머리글을 다시 그리지 않으면 브라우저에 로그인 메뉴가 남는다(2026-12-15 사용자 시험).
+  revalidatePath("/", "layout");
   redirect("/");
 }
