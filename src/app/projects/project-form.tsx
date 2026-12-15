@@ -105,7 +105,7 @@ export function ProjectForm({ mode, initial, today, scheduleLocked }: {
       <section data-step="2" hidden={step !== 2} className="flex flex-col gap-5">
         {scheduleLocked && (
           <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
-            지원자가 있어 예산과 모집 일정은 바꿀 수 없습니다. 예상 기간만 고칠 수 있습니다.
+            지원자가 있어 예산과 모집 일정은 바꿀 수 없습니다. 예상 기간만 고칠 수 있습니다. 바꾸면 지원자에게 알림이 갑니다.
           </p>
         )}
         <div className="grid grid-cols-2 gap-4">
