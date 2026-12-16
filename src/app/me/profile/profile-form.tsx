@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { AvatarField } from "./avatar-field";
+import { PortfolioField } from "./portfolio-field";
 
 function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
   return (
@@ -89,6 +90,7 @@ export function ProfileForm({ profile, email, next }: { profile: Profile; email:
             <Field id="hourly_rate" label="시간당 단가, 원 (필수)"><Input id="hourly_rate" name="hourly_rate" type="number" min={0} step={1000} defaultValue={profile.hourly_rate ?? ""} required /></Field>
           </div>
           <Field id="portfolio_url" label="포트폴리오 주소"><Input id="portfolio_url" name="portfolio_url" type="url" placeholder="https://" defaultValue={profile.portfolio_url ?? ""} /></Field>
+          <PortfolioField userId={profile.id} initialUrls={profile.portfolio_images} />
         </>
       )}
 

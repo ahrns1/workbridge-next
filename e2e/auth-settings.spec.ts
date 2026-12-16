@@ -21,3 +21,17 @@ test("U04 이메일 확인 필수, 로그인 수단은 Google과 이메일", asy
   expect(s.external.google).toBe(true);
   expect(s.external.email).toBe(true);
 });
+
+// U05 같은 이메일 중복 가입 정책(RFP 3.1.2): 이미 확인된 이메일로 다시 가입하면 세션을 주지 않고
+// identity가 빈 가짜 응답만 온다(계정 존재 여부를 숨김). 기존 비밀번호 로그인은 그대로 된다(덮어쓰기 없음).
+test("U05 이미 가입된 이메일로 다시 가입하면 세션 없음, 기존 계정 유지", async () => {
+  const { createClient } = await import("@supabase/supabase-js");
+  const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
+  const email = process.env.E2E_FREE2_EMAIL!;
+  const dup = await sb.auth.signUp({ email, password: `Dup-${Date.now()}-x9!` });
+  expect(dup.data.session).toBeNull();
+  expect(dup.data.user?.identities ?? []).toHaveLength(0);
+  const login = await sb.auth.signInWithPassword({ email, password: process.env.E2E_FREE2_PASSWORD! });
+  expect(login.error).toBeNull();
+  expect(login.data.user?.id).toBe(process.env.E2E_FREE2_ID);
+});

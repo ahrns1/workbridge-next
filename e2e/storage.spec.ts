@@ -67,3 +67,59 @@ test("Storage 프로필 이미지 올리기, 공개 주소, 공개 프로필 표
   const reset = await sb.from("profiles").update({ avatar_url: null }).eq("id", uid);
   expect(reset.error).toBeNull();
 });
+
+// 포트폴리오 이미지(RFP 5, 2026-12-16): 2장 올리고 저장, 공개 프로필 표시, 남의 폴더 차단,
+// 1장 빼고 저장하면 파일도 지워지는지, 끝에 모두 빼서 시험 계정 폴더를 비운다.
+test("Storage 포트폴리오 이미지 올리기, 공개 프로필 표시, 남의 폴더 차단, 빼면 파일 삭제", async ({ page, request }) => {
+  const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
+  const { data: login, error } = await sb.auth.signInWithPassword({ email: process.env.E2E_FREE1_EMAIL!, password: process.env.E2E_FREE1_PASSWORD! });
+  expect(error).toBeNull();
+  const uid = login.user!.id;
+  const files = async () => ((await sb.storage.from("portfolios").list(uid)).data ?? []).filter((f) => f.name !== ".emptyFolderPlaceholder");
+
+  await page.goto("/login");
+  await page.getByLabel("이메일").fill(process.env.E2E_FREE1_EMAIL!);
+  await page.getByLabel("비밀번호").fill(process.env.E2E_FREE1_PASSWORD!);
+  await page.getByRole("button", { name: "로그인", exact: true }).click();
+  await expect(page.getByRole("link", { name: "내 지원 현황" })).toBeVisible();
+
+  await page.goto("/me/profile");
+  const before = (await files()).length;
+  await page.getByLabel("포트폴리오 이미지 올리기").setInputFiles([
+    { name: "p1.png", mimeType: "image/png", buffer: png() },
+    { name: "p2.png", mimeType: "image/png", buffer: png() },
+  ]);
+  const thumbs = page.getByRole("list", { name: "올린 포트폴리오 이미지" }).getByRole("img");
+  await expect(thumbs).toHaveCount(before + 2);
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(page.getByText("프로필을 저장했습니다.")).toBeVisible();
+  const urls = await thumbs.evaluateAll((els) => els.map((e) => (e as HTMLImageElement).src));
+  for (const u of urls) {
+    expect(u).toMatch(new RegExp(`/storage/v1/object/public/portfolios/${uid}/[A-Za-z0-9._-]+$`));
+    expect((await request.get(u)).status()).toBe(200);
+  }
+
+  await page.goto(`/users/${uid}`);
+  await expect(page.getByRole("heading", { name: "포트폴리오 이미지" })).toBeVisible();
+  for (const u of urls) await expect(page.locator(`img[src="${u}"]`)).toBeVisible();
+
+  const denied = await sb.storage.from("portfolios").upload(`${process.env.E2E_FREE2_ID}/e2e-${Date.now()}.png`, png(), { contentType: "image/png" });
+  expect(denied.error).not.toBeNull();
+
+  // 1장 빼고 저장하면 그 파일이 버킷에서 지워진다.
+  await page.goto("/me/profile");
+  await page.getByRole("button", { name: "포트폴리오 이미지 1 빼기" }).click();
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(page.getByText("프로필을 저장했습니다.")).toBeVisible();
+  // 공개 주소는 CDN 캐시로 잠시 200일 수 있어 버킷 목록으로 판정한다.
+  expect(await files()).toHaveLength(urls.length - 1);
+
+  // 정리: 남은 이미지를 모두 빼고 저장한다. 시험 계정 폴더가 빈다.
+  await page.goto("/me/profile");
+  while (await page.getByRole("button", { name: /포트폴리오 이미지 \d+ 빼기/ }).count()) {
+    await page.getByRole("button", { name: /포트폴리오 이미지 \d+ 빼기/ }).first().click();
+  }
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(page.getByText("프로필을 저장했습니다.")).toBeVisible();
+  expect(await files()).toHaveLength(0);
+});

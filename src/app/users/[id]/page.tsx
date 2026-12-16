@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, isUuid } from "@/lib/projects";
+import { safeImageUrl } from "@/lib/image";
 
 type Profile = {
   id: string;
@@ -20,6 +21,7 @@ type Profile = {
   skills: string[];
   career_years: number | null;
   portfolio_url: string | null;
+  portfolio_images: string[];
 };
 
 type Review = {
@@ -50,7 +52,7 @@ async function PublicProfile({ params }: { params: PageProps<"/users/[id]">["par
   const supabase = await createClient();
   const [{ data: pData }, { data: rData }] = await Promise.all([
     supabase.from("profiles")
-      .select("id, role, name, avatar_url, bio, company_name, business_field, business_field_etc, website_url, categories, skills, career_years, portfolio_url")
+      .select("id, role, name, avatar_url, bio, company_name, business_field, business_field_etc, website_url, categories, skills, career_years, portfolio_url, portfolio_images")
       // 삭제된 프로필은 RLS(profiles_select)가 숨긴다. deleted_at은 열 권한이 없어 여기서 거르면 권한 오류로 404가 된다.
       .eq("id", id).maybeSingle(),
     supabase.from("reviews")
@@ -102,6 +104,22 @@ async function PublicProfile({ params }: { params: PageProps<"/users/[id]">["par
           </dl>
         )}
       </section>
+
+      {p.role === "freelancer" && p.portfolio_images.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-lg font-semibold">포트폴리오 이미지</h2>
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {p.portfolio_images.map((src, i) => safeImageUrl(src) && (
+              <li key={src}>
+                <a href={safeImageUrl(src)!} target="_blank" rel="noopener noreferrer">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={safeImageUrl(src)!} alt={`${p.name} 포트폴리오 이미지 ${i + 1}`} className="aspect-square w-full rounded-lg border border-border object-cover" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {topTags.length > 0 && (
         <section className="flex flex-col gap-2">

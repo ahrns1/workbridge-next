@@ -20,11 +20,12 @@ export type Profile = {
   career_years: number | null;
   hourly_rate: number | null;
   portfolio_url: string | null;
+  portfolio_images: string[];
 };
 
 // email 열은 브라우저 권한으로 읽을 수 없다. 본인 이메일은 세션(getClaims)에서 읽는다.
 export const PROFILE_COLUMNS =
-  "id, role, name, avatar_url, bio, company_name, business_field, business_field_etc, website_url, categories, skills, career_years, hourly_rate, portfolio_url";
+  "id, role, name, avatar_url, bio, company_name, business_field, business_field_etc, website_url, categories, skills, career_years, hourly_rate, portfolio_url, portfolio_images";
 
 export type SessionUser = { id: string; email: string | null };
 

@@ -1,5 +1,6 @@
 // 지원자 관리(의뢰인, RFP 3.2.4): 지원자 목록과 지원서, 수락과 거절, 모집 마감.
 // 지원서는 RLS로 그 프로젝트의 의뢰인과 지원자 본인만 읽힌다. 처리는 DB 함수가 소유자를 다시 확인한다.
+import { safeImageUrl } from "@/lib/image";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -20,7 +21,7 @@ type AppRow = {
   proposed_amount: number;
   proposed_days: number;
   created_at: string;
-  freelancer: { id: string; name: string; skills: string[]; career_years: number | null; hourly_rate: number | null; portfolio_url: string | null } | null;
+  freelancer: { id: string; name: string; skills: string[]; career_years: number | null; hourly_rate: number | null; portfolio_url: string | null; portfolio_images: string[] } | null;
 };
 
 const DONE: Record<string, string> = {
@@ -49,7 +50,7 @@ async function Manage({ params, searchParams }: {
   if (p.client_id !== user.id) redirect("/me/projects?error=forbidden");
 
   const { data: appData, error } = await supabase.from("applications")
-    .select("id, status, cover_letter, proposed_amount, proposed_days, created_at, freelancer:profiles(id, name, skills, career_years, hourly_rate, portfolio_url)")
+    .select("id, status, cover_letter, proposed_amount, proposed_days, created_at, freelancer:profiles(id, name, skills, career_years, hourly_rate, portfolio_url, portfolio_images)")
     .eq("project_id", id).order("created_at", { ascending: true });
   const apps = (appData as AppRow[] | null) ?? [];
   // 진행 중인 계약(금액 거부와 취소 제외)이 있으면 계약 화면으로 가는 버튼을 보인다.
@@ -116,6 +117,18 @@ async function Manage({ params, searchParams }: {
                   </details>
                   {a.freelancer?.portfolio_url && (
                     <a href={a.freelancer.portfolio_url} target="_blank" rel="noopener noreferrer" className="text-sm text-primary hover:underline">포트폴리오 열기</a>
+                  )}
+                  {!!a.freelancer?.portfolio_images.length && (
+                    <ul className="flex gap-2" aria-label="포트폴리오 이미지">
+                      {a.freelancer.portfolio_images.slice(0, 3).map((src, i) => safeImageUrl(src) && (
+                        <li key={src}>
+                          <a href={safeImageUrl(src)!} target="_blank" rel="noopener noreferrer">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={safeImageUrl(src)!} alt={`${name} 포트폴리오 이미지 ${i + 1}`} className="size-16 rounded-md border border-border object-cover" />
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
                   )}
                   {a.status === "pending" && canDecide && <DecideButtons projectId={p.id} applicationId={a.id} name={name} />}
                 </li>

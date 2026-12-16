@@ -1,8 +1,8 @@
--- 다른 계정 RLS 시험 (RFP 8.1-2)와 지원 처리 시험 (RFP 3.2.4, 3.3). 91개 항목.
+-- 다른 계정 RLS 시험 (RFP 8.1-2)와 지원 처리 시험 (RFP 3.2.4, 3.3), 포트폴리오 이미지 (RFP 5). 95개 항목.
 -- 실행: npx supabase db query --remote --yes -f supabase/tests/rls_check.sql
 -- auth.users의 앞 세 계정을 A(의뢰인), B, C(프리랜서)로 쓴다. 계정은 3개 이상 있어야 한다.
 -- 모든 변경은 트랜잭션 안에서 하고, 끝에 결과를 오류(RESULT_B)로 내보내 전부 되돌린다. 서버에 남는 것은 없다.
--- 판정: 결과에 FAIL 줄이 없고 lines=91이면 통과다.
+-- 판정: 결과에 FAIL 줄이 없고 lines=95이면 통과다.
 begin;
 create or replace function pg_temp.as_user(uid uuid) returns void language plpgsql as $f$
 begin
@@ -413,6 +413,23 @@ begin
   select (select status from public.applications where project_id = x and freelancer_id = c) || ',' ||
          (select count(*) from public.notifications where project_id = x and type = 'project_terms_changed' and user_id <> b) into r2;
   r := r || case when r2 = 'rejected,0' then 'T91 ok rejected applicant and others not notified' else 'T91 FAIL ' || coalesce(r2, 'null') end || E'\n';
+  -- 마이그레이션 20261216000001: 포트폴리오 이미지(RFP 5)
+  perform pg_temp.as_user(b);
+  update public.profiles set portfolio_images = array['https://fwjpgvivgiwwhdumkanw.supabase.co/storage/v1/object/public/portfolios/' || b::text || '/1-0.png']
+    where id = b;
+  reset role;
+  select cardinality(portfolio_images) into n from public.profiles where id = b;
+  r := r || case when n = 1 then 'T92 ok own portfolio image saved' else 'T92 FAIL ' || coalesce(n, -1) end || E'\n';
+  begin perform pg_temp.as_user(b);
+    update public.profiles set portfolio_images = array['https://fwjpgvivgiwwhdumkanw.supabase.co/storage/v1/object/public/portfolios/' || c::text || '/1-0.png'] where id = b;
+    r := r || 'T93 FAIL other folder url accepted' || E'\n';
+  exception when others then r := r || 'T93 ok other folder url rejected: ' || sqlstate || E'\n'; end; reset role;
+  begin perform pg_temp.as_user(b);
+    update public.profiles set portfolio_images = array(select 'https://fwjpgvivgiwwhdumkanw.supabase.co/storage/v1/object/public/portfolios/' || b::text || '/' || g || '.png' from generate_series(1, 7) g) where id = b;
+    r := r || 'T94 FAIL 7 images accepted' || E'\n';
+  exception when others then r := r || 'T94 ok more than 6 rejected: ' || sqlstate || E'\n'; end; reset role;
+  perform pg_temp.as_user(c); update public.profiles set portfolio_images = '{}' where id = b; get diagnostics n = row_count; reset role;
+  r := r || case when n = 0 then 'T95 ok other user cannot change images' else 'T95 FAIL rows=' || n end || E'\n';
   raise exception 'done';
 exception when others then
   raise exception 'RESULT_B%', E'\n' || (select coalesce(string_agg(l, E'\n'),'') from regexp_split_to_table(r, E'\n') l where l ~ 'FAIL|T8|T9') || E'\nlines=' || (select count(*) from regexp_split_to_table(r, E'\n') l where l <> '') || 'last error: ' || sqlstate || ' ' || sqlerrm;
