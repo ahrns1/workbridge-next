@@ -1,5 +1,6 @@
 -- 화면 자동 시험(e2e) 뒤 정리: 시험 의뢰인 계정이 만든 "E2E-" 프로젝트와 딸린 알림, 계약, 지원을 지운다.
 -- 실행: npx supabase db query --remote --yes -f supabase/tests/e2e_cleanup.sql
+-- 결제나 리뷰가 딸린 계약이 있으면 외래키 오류로 트랜잭션 전체가 되돌려진다(아무것도 지우지 않음). 화면 자동 시험은 결제를 하지 않는다.
 begin;
 create temp table e2e_p on commit drop as
   select p.id from public.projects p join auth.users u on u.id = p.client_id

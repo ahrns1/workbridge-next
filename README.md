@@ -82,7 +82,7 @@ docs/               ERD, 서버 인터페이스 명세서
 
 ## 화면 자동 시험 (Playwright)
 
-배포 주소에서 시험 전용 계정으로 실제 화면을 누르고 확인합니다. 계정은 `.env.test.local`(git 제외)에 둡니다. 계정 3개(의뢰인 `wb-e2e-client@example.com`, 프리랜서 `wb-e2e-free1@`, `wb-e2e-free2@`)는 2026-12-16에 DB에서 이메일 확인된 상태로 만들었습니다. 비밀번호는 그 파일에만 있습니다. 운영 전에는 이 세 계정을 지웁니다.
+배포 주소에서 시험 전용 계정으로 실제 화면을 누르고 확인합니다. 계정은 `.env.test.local`(git 제외)에 둡니다. 계정 3개(의뢰인 `wb-e2e-client@example.com`, 프리랜서 `wb-e2e-free1@`, `wb-e2e-free2@`)는 2026-12-16에 DB에서 이메일 확인된 상태로 만들었습니다. 비밀번호는 그 파일에만 있습니다. 운영 전에는 이 세 계정을 지웁니다(`supabase/tests/e2e_accounts_delete.sql`).
 
 | 파일 | 시험 |
 |---|---|
