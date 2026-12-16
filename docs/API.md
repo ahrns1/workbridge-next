@@ -55,6 +55,16 @@
 | 출력 | 갱신된 세션 쿠키를 실은 응답 |
 | 부수 효과 | 만료가 가까운 토큰을 갱신한다 |
 
+### 1.6 같은 이메일 계정 연결과 중복 정책 (RFP 3.1.2)
+
+| 항목 | 내용 |
+|---|---|
+| 원칙 | 이메일 하나에 계정 하나. 이메일 가입과 Google 로그인이 같은 이메일이면 같은 사용자(`auth.users` 한 행, `profiles` 한 행)다 |
+| 연결 방식 | Supabase Auth 자동 연결. Google 로그인의 이메일이 기존 계정과 같으면 그 계정에 Google identity를 더한다(공식 문서 Identity Linking). 사용자 id가 같으므로 이미 고른 역할과 프로필이 그대로이고 역할 선택 화면으로 가지 않는다(`pathAfterLogin`) |
+| 중복 가입 | 이미 가입된 이메일로 이메일 가입을 다시 하면 세션을 주지 않고 확인 메일 안내만 보인다. 기존 비밀번호와 계정은 바뀌지 않는다. 응답만으로 가입 여부를 알 수 없다(시험 U05) |
+| 계정 탈취 방어 | 공격자가 남의 이메일로 비밀번호 가입만 하고 확인하지 않은 상태에서 주인이 Google로 로그인하면, 연결 때 확인되지 않은 identity를 지운다(공식 문서). 그래서 공격자의 비밀번호로는 들어갈 수 없다. 이 방어는 이메일 확인 필수일 때만 성립하므로 `mailer_autoconfirm`을 끈다(시험 U04) |
+| 설정 | Authentication > Sign In / Providers: Email(확인 필수), Google. 수동 연결(`linkIdentity`)은 쓰지 않는다 |
+
 ## 2. 프로필
 
 ### 2.1 `chooseRole` (Server Action, `actions/profile.ts`)
