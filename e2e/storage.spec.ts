@@ -44,6 +44,8 @@ test("Storage 프로필 이미지 올리기, 공개 주소, 공개 프로필 표
   await expect(page.getByRole("link", { name: "내 지원 현황" })).toBeVisible();
 
   await page.goto("/me/profile");
+  // 화면 스크립트가 붙기 전에 파일을 넣으면 변경 이벤트를 놓친다(2026-12-16 재현). 요청이 멎을 때까지 기다린다.
+  await page.waitForLoadState("networkidle");
   await page.setInputFiles("#avatar", { name: "e2e.png", mimeType: "image/png", buffer: png() });
   const preview = page.getByAltText("프로필 이미지 미리 보기");
   await expect(preview).toHaveAttribute("src", new RegExp(`/storage/v1/object/public/avatars/${uid}/\\d+\\.png$`));
@@ -84,6 +86,7 @@ test("Storage 포트폴리오 이미지 올리기, 공개 프로필 표시, 남�
   await expect(page.getByRole("link", { name: "내 지원 현황" })).toBeVisible();
 
   await page.goto("/me/profile");
+  await page.waitForLoadState("networkidle");
   const before = (await files()).length;
   await page.getByLabel("포트폴리오 이미지 올리기").setInputFiles([
     { name: "p1.png", mimeType: "image/png", buffer: png() },
@@ -108,17 +111,21 @@ test("Storage 포트폴리오 이미지 올리기, 공개 프로필 표시, 남�
 
   // 1장 빼고 저장하면 그 파일이 버킷에서 지워진다.
   await page.goto("/me/profile");
+  await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: "포트폴리오 이미지 1 빼기" }).click();
+  await expect(thumbs).toHaveCount(before + 1);
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await expect(page.getByText("프로필을 저장했습니다.")).toBeVisible();
   // 공개 주소는 CDN 캐시로 잠시 200일 수 있어 버킷 목록으로 판정한다.
-  expect(await files()).toHaveLength(urls.length - 1);
+  expect(await files()).toHaveLength(before + 1);
 
   // 정리: 남은 이미지를 모두 빼고 저장한다. 시험 계정 폴더가 빈다.
   await page.goto("/me/profile");
+  await page.waitForLoadState("networkidle");
   while (await page.getByRole("button", { name: /포트폴리오 이미지 \d+ 빼기/ }).count()) {
     await page.getByRole("button", { name: /포트폴리오 이미지 \d+ 빼기/ }).first().click();
   }
+  await expect(page.getByRole("list", { name: "올린 포트폴리오 이미지" })).toHaveCount(0);
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await expect(page.getByText("프로필을 저장했습니다.")).toBeVisible();
   expect(await files()).toHaveLength(0);
