@@ -89,15 +89,18 @@ async function callModel(model: string, p: PromptInput, signal: AbortSignal): Pr
 async function analyze(p: PromptInput): Promise<{ result: EstimateResult; usedModel: string } | { error: string }> {
   // 두 모델이 함께 쓰는 시간 상한. 서버 함수 상한(180초) 안에 끝나지 않으면 끊고 안내한다.
   const signal = AbortSignal.timeout(170_000);
+  // 주 모델은 85초까지만 기다린다. 응답 없이 늘어지면(2026-12-16 18:23, 18:27 두 번 170초 소진) 남은 시간에 대체 모델로 넘긴다.
+  const firstSignal = AbortSignal.any([signal, AbortSignal.timeout(85_000)]);
   let result: EstimateResult;
   let usedModel = MODEL;
   try {
     try {
-      result = await callModel(MODEL, p, signal);
+      result = await callModel(MODEL, p, firstSignal);
     } catch (e) {
-      // 주 모델의 일시 오류(바쁨, 한도, 서버 오류)면 다른 무료 모델로 한 번 더 부른다. 모델마다 처리 용량이 따로다.
-      if (!isBusy(e) || FALLBACK_MODEL === MODEL) throw e;
-      console.warn("estimate busy, fallback", MODEL, "->", FALLBACK_MODEL, `status=${statusOf(e)}`);
+      // 주 모델의 일시 오류(바쁨, 한도, 서버 오류)나 85초 초과면 다른 무료 모델로 한 번 더 부른다. 모델마다 처리 용량이 따로다.
+      const slow = e instanceof Error && e.name === "TimeoutError" && !signal.aborted;
+      if ((!isBusy(e) && !slow) || FALLBACK_MODEL === MODEL) throw e;
+      console.warn("estimate fallback", MODEL, "->", FALLBACK_MODEL, slow ? "reason=slow" : `status=${statusOf(e)}`);
       usedModel = FALLBACK_MODEL;
       result = await callModel(FALLBACK_MODEL, p, signal);
     }

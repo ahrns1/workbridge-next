@@ -37,7 +37,8 @@ test("2쪽 목록이 보인다(시드 11개 이상)", async ({ page }) => {
 });
 
 test("상세 탭 제목에 프로젝트 제목", async ({ page }) => {
-  await page.goto("/projects");
+  // 다른 시험이 만든 E2E 프로젝트가 1쪽을 채울 수 있어 시연 프로젝트로 거른다.
+  await page.goto("/projects?q=%EC%8B%9C%EC%97%B0");
   const first = page.locator('main a[href^="/projects/"]').filter({ hasText: "[시연]" }).first();
   const title = (await first.locator("h2, h3").first().textContent())?.trim() ?? "";
   await first.click();
@@ -50,7 +51,8 @@ test("좁은 화면 머리글: 로고 한 줄, 메뉴 버튼, 의뢰인 메뉴�
   const logo = page.getByRole("link", { name: "워크브릿지", exact: true });
   const box = await logo.boundingBox();
   expect(box && box.height < 30).toBeTruthy();
-  await page.getByText("메뉴", { exact: true }).click();
+  // 읽지 않은 알림이 있으면 버튼 글자가 "메뉴 N"이다.
+  await page.locator("summary", { hasText: "메뉴" }).click();
   const menu = page.getByRole("navigation", { name: "내 메뉴(좁은 화면)" });
   await expect(menu.getByRole("link", { name: "결제 내역" })).toBeVisible();
   await expect(menu.getByRole("button", { name: "로그아웃" })).toBeVisible();
