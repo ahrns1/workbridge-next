@@ -51,7 +51,8 @@ async function PublicProfile({ params }: { params: PageProps<"/users/[id]">["par
   const [{ data: pData }, { data: rData }] = await Promise.all([
     supabase.from("profiles")
       .select("id, role, name, avatar_url, bio, company_name, business_field, business_field_etc, website_url, categories, skills, career_years, portfolio_url")
-      .eq("id", id).is("deleted_at", null).maybeSingle(),
+      // 삭제된 프로필은 RLS(profiles_select)가 숨긴다. deleted_at은 열 권한이 없어 여기서 거르면 권한 오류로 404가 된다.
+      .eq("id", id).maybeSingle(),
     supabase.from("reviews")
       .select("id, rating, content, tags, created_at, reviewer:profiles!reviews_reviewer_id_fkey(id, name, role)")
       .eq("reviewee_id", id).order("created_at", { ascending: false }),
