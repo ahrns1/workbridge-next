@@ -132,25 +132,3 @@ test("Storage 포트폴리오 이미지 올리기, 공개 프로필 표시, 남�
   expect(await files()).toHaveLength(0);
 });
 
-// Storage 직접 올리기 상한(2026-12-16 검수 반영): 본인 폴더에는 파일 12개까지만 올라간다. 끝에 모두 지운다.
-test("Storage 포트폴리오 버킷 본인 폴더 파일 12개 상한", async () => {
-  const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
-  const { data: login, error } = await sb.auth.signInWithPassword({ email: process.env.E2E_FREE1_EMAIL!, password: process.env.E2E_FREE1_PASSWORD! });
-  expect(error).toBeNull();
-  const uid = login.user!.id;
-  const names: string[] = [];
-  try {
-    for (let i = 0; i < 12; i++) {
-      const path = `${uid}/cap-${Date.now()}-${i}.png`;
-      const up = await sb.storage.from("portfolios").upload(path, png(), { contentType: "image/png" });
-      expect(up.error).toBeNull();
-      names.push(path);
-    }
-    const over = await sb.storage.from("portfolios").upload(`${uid}/cap-${Date.now()}-x.png`, png(), { contentType: "image/png" });
-    expect(over.error).not.toBeNull();
-  } finally {
-    if (names.length) await sb.storage.from("portfolios").remove(names);
-    const left = ((await sb.storage.from("portfolios").list(uid)).data ?? []).filter((f) => f.name !== ".emptyFolderPlaceholder");
-    expect(left).toHaveLength(0);
-  }
-});

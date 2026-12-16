@@ -1,6 +1,6 @@
 -- 포트폴리오 이미지 보강(2026-12-16 검수 반영).
 -- 1) 주소 검사: 호스트를 이 프로젝트로 고정, 배열 안 NULL 금지, 파일 이름은 영문자나 숫자로 시작(".." 금지).
--- 2) Storage 올리기: 본인 폴더 파일 수 12개 미만일 때만(저장된 6장 + 저장 전 교체 6장).
+-- 2) Storage 올리기: 본인 폴더 파일 수 12개 미만일 때만. 이 정책은 모든 올리기를 막아 20261216000003에서 되돌렸다.
 create or replace function public.portfolio_images_ok(owner uuid, urls text[]) returns boolean
 language sql immutable set search_path = '' as $f$
   select coalesce(cardinality(urls), 0) <= 6
