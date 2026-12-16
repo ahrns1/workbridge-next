@@ -24,6 +24,7 @@ const TABLE_NOTE = {
 const COLUMN_NOTE = {
   "profiles.role": "client(의뢰인), freelancer(프리랜서), 선택 전 null",
   "profiles.email": "브라우저 권한으로 읽을 수 없다",
+  "profiles.portfolio_images": "portfolios 버킷 공개 주소, 본인 폴더만, 최대 6개",
   "projects.status": "recruiting, closed, contract_pending, in_progress, completed, cancelled",
   "projects.budget_min": "원 단위",
   "projects.recruit_end_at": "마감일 23:59:59(한국 시각)",

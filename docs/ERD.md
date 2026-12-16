@@ -27,6 +27,7 @@ erDiagram
     timestamptz created_at
     timestamptz updated_at
     timestamptz deleted_at
+    text_array portfolio_images
   }
   projects {
     uuid id PK
@@ -128,19 +129,19 @@ erDiagram
   profiles ||--o{ projects : "client_id"
   projects ||--o{ applications : "project_id"
   profiles ||--o{ applications : "freelancer_id"
-  profiles ||--o{ contracts : "freelancer_id"
   projects ||--o{ contracts : "project_id"
   applications ||--o| contracts : "application_id"
   profiles ||--o{ contracts : "client_id"
-  contracts ||--o{ payments : "contract_id"
+  profiles ||--o{ contracts : "freelancer_id"
   profiles ||--o{ payments : "payer_id"
+  contracts ||--o{ payments : "contract_id"
   contracts ||--o{ reviews : "contract_id"
   profiles ||--o{ reviews : "reviewer_id"
   profiles ||--o{ reviews : "reviewee_id"
-  applications ||--o{ notifications : "application_id"
   profiles ||--o{ notifications : "user_id"
   projects ||--o{ notifications : "project_id"
   contracts ||--o{ notifications : "contract_id"
+  applications ||--o{ notifications : "application_id"
   profiles ||--o{ bookmarks : "user_id"
   projects ||--o{ bookmarks : "project_id"
   profiles ||--o{ ai_estimates : "client_id"
@@ -175,6 +176,7 @@ erDiagram
 | created_at | timestamptz | 아니요 | `now()` |  |  |
 | updated_at | timestamptz | 아니요 | `now()` |  |  |
 | deleted_at | timestamptz | 예 |  |  |  |
+| portfolio_images | text[] | 아니요 | `'{}'::text[]` |  | portfolios 버킷 공개 주소, 본인 폴더만, 최대 6개 |
 
 ### projects
 

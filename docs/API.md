@@ -71,11 +71,11 @@
 
 | 항목 | 내용 |
 |---|---|
-| 입력 | 공통 `name`, `bio`, `avatar_url`. 의뢰인 `company_name`, `business_field`, `business_field_etc`, `website_url`. 프리랜서 `categories[]`, `skills[]`, `skills_custom`, `career_years`, `hourly_rate`, `portfolio_url` |
+| 입력 | 공통 `name`, `bio`, `avatar_url`. 의뢰인 `company_name`, `business_field`, `business_field_etc`, `website_url`. 프리랜서 `categories[]`, `skills[]`, `skills_custom`, `career_years`, `hourly_rate`, `portfolio_url`, `portfolio_images[]`(최대 6개) |
 | 출력 | `next`가 있으면 그곳으로 `redirect`(프로필 완성 뒤 원래 액션 복귀). 없으면 `{ notice }`. 실패: `{ error }` |
 | 인증 | 세션 필수, 역할 필수 |
 | 권한 | 본인 행만(RLS). 이미지 주소는 본인 Storage 폴더의 공개 주소만 허용 |
-| 부수 효과 | `profiles` 갱신. 기술 이름은 `normalizeSkills`로 통일(예: reactjs → React) |
+| 부수 효과 | `profiles` 갱신. 기술 이름은 `normalizeSkills`로 통일(예: reactjs → React). 포트폴리오 이미지 목록에서 뺀 파일은 `portfolios` 버킷에서 지운다 |
 
 ### 2.3 프로필 이미지 올리기 (Storage, 브라우저 → `avatars` 버킷)
 
@@ -85,6 +85,15 @@
 | 출력 | 공개 주소. 화면이 `avatar_url` 칸에 넣고 `saveProfile`이 저장 |
 | 인증 | 세션 필수 |
 | 권한 | 본인 폴더 `{user_id}/`에만 쓰기와 삭제(Storage 정책) |
+
+### 2.4 포트폴리오 이미지 올리기 (Storage, 브라우저 → `portfolios` 버킷)
+
+| 항목 | 내용 |
+|---|---|
+| 입력 | 이미지 파일 여러 장(PNG, JPG, WEBP, 장당 5MB 이하, 프로필당 최대 6장) |
+| 출력 | 공개 주소 목록. 화면이 `portfolio_images` 칸에 넣고 `saveProfile`이 저장 |
+| 인증 | 세션 필수(프리랜서 프로필 화면) |
+| 권한 | 본인 폴더 `{user_id}/`에만 쓰기, 삭제, 조회(Storage 정책). 읽기는 공개 주소로 누구나. DB 검사 제약 `profiles_portfolio_images_ok`가 본인 폴더 주소와 6장 상한을 다시 검사 |
 
 ## 3. 프로젝트
 
