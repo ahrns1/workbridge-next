@@ -44,4 +44,5 @@ supabase/.temp/
 
 # Playwright 결과
 /test-results/
+/test-results-demo/
 /playwright-report/
