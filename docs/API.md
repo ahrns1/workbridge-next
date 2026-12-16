@@ -93,7 +93,7 @@
 | 입력 | 이미지 파일 여러 장(PNG, JPG, WEBP, 장당 5MB 이하, 프로필당 최대 6장) |
 | 출력 | 공개 주소 목록. 화면이 `portfolio_images` 칸에 넣고 `saveProfile`이 저장 |
 | 인증 | 세션 필수(프리랜서 프로필 화면) |
-| 권한 | 본인 폴더 `{user_id}/`에만 쓰기, 삭제, 조회(Storage 정책). 읽기는 공개 주소로 누구나. DB 검사 제약 `profiles_portfolio_images_ok`가 본인 폴더 주소와 6장 상한을 다시 검사 |
+| 권한 | 본인 폴더 `{user_id}/`에만 쓰기, 삭제, 조회(Storage 정책). 읽기는 공개 주소로 누구나. DB 검사 제약 `profiles_portfolio_images_ok`가 이 프로젝트 주소, 본인 폴더, 빈 값 없음, 6장 상한을 다시 검사. Storage 올리기는 본인 폴더 파일 12개 미만일 때만. 저장하지 않은 새 이미지는 빼는 즉시 지운다 |
 
 ## 3. 프로젝트
 

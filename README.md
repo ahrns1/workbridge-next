@@ -42,7 +42,7 @@ src/app/auth/callback  OAuth와 확인 메일이 돌아오는 Route Handler
 src/lib/            인증 보조(auth.ts), 조회(project-query.ts), 선택지(options.ts), Supabase 클라이언트
 supabase/migrations 표, RLS 정책, 함수, 트리거를 만드는 SQL(순서대로 적용)
 supabase/functions  결제 승인 서버 함수(pay-confirm, Deno)
-supabase/tests      RLS와 업무 규칙 시험(rls_check.sql, 95개)
+supabase/tests      RLS와 업무 규칙 시험(rls_check.sql, 97개)
 supabase/seed_demo.sql  시연용 시드 데이터
 scripts/            ERD 생성(gen-erd.mjs), 문서 PDF와 PNG 내보내기(doc-export.mjs)
 docs/               ERD, 서버 인터페이스 명세서
@@ -73,7 +73,7 @@ docs/               ERD, 서버 인터페이스 명세서
 2. 표, 정책, 함수를 만듭니다: `npx supabase db push` (먼저 `--dry-run`으로 적용할 파일을 봅니다)
 3. 인증 설정을 맞춥니다: 대시보드 Authentication > URL Configuration에서 Redirect URLs에 `https://<배포 주소>/**`와 `http://localhost:3000/**`를 넣습니다. Google 로그인은 Authentication > Sign In / Providers > Google에 OAuth Client ID와 Secret을 넣습니다.
 4. 결제 승인 함수를 배포하고 시크릿을 넣습니다: `npx supabase functions deploy pay-confirm --use-api`. 토스 테스트 시크릿 키는 Supabase 대시보드 Edge Functions > Secrets에서 이름 `TOSS_SECRET_KEY`로 넣습니다(명령 줄에 키를 쓰지 않습니다).
-5. 권한 시험을 돌립니다: `npx supabase db query --linked -f supabase/tests/rls_check.sql` 결과에 FAIL 줄이 없고 `lines=95`이면 통과입니다. 시험 데이터는 모두 되돌립니다(끝의 `P0001 done` 오류는 정상 종료 표시입니다).
+5. 권한 시험을 돌립니다: `npx supabase db query --linked -f supabase/tests/rls_check.sql` 결과에 FAIL 줄이 없고 `lines=97`이면 통과입니다. 시험 데이터는 모두 되돌립니다(끝의 `P0001 done` 오류는 정상 종료 표시입니다).
 6. 시드 데이터를 넣습니다.
    1. 배포 화면에서 계정 두 개를 가입합니다. 하나는 의뢰인, 하나는 프리랜서 역할을 고르고 프로필을 저장합니다.
    2. `supabase/seed_demo.sql` 맨 위의 두 이메일을 그 계정으로 바꿉니다.
@@ -90,6 +90,7 @@ docs/               ERD, 서버 인터페이스 명세서
 | `e2e/concurrency.spec.ts` | 지원 두 건 동시 수락(5회), 지원 등록과 수락 경쟁(0~40ms 무작위 지연 20회, 두 순서가 모두 나오는지 기록) |
 | `e2e/storage.spec.ts` | 프로필 이미지 올리기, 공개 주소 응답, 공개 프로필 표시, 남의 폴더 쓰기 차단. 버킷에 조회 정책이 없어 올린 파일은 API로 지우지 못하고 시험 계정 폴더에 회차마다 74바이트 파일 1개가 남습니다 |
 | `e2e/storage.spec.ts`(포트폴리오) | 포트폴리오 이미지 2장 올리기, 공개 프로필 표시, 남의 폴더 쓰기 차단, 1장 빼고 저장하면 버킷 파일 삭제, 끝에 모두 빼서 폴더 비움 |
+| `e2e/storage.spec.ts`(상한) | 포트폴리오 버킷 본인 폴더에 파일 12개까지만 올라가는지(13번째 거부), 끝에 모두 지움 |
 | `e2e/auth-settings.spec.ts` | 이메일 확인 필수 설정(같은 이메일 계정 자동 연결의 탈취 방어 전제), 이미 가입된 이메일로 다시 가입하면 세션 없음과 기존 계정 유지 |
 | `e2e/session-refresh.spec.ts` | 접근 토큰 만료(1시간) 뒤 서버 쪽 갱신으로 로그인 유지. 기다리는 동안 빈 페이지로 옮겨 브라우저 쪽 갱신을 막습니다. 약 1시간 걸려서 `E2E_LONG=1`일 때만 돕니다 |
 

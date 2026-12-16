@@ -104,7 +104,10 @@ export async function saveProfile(_prev: FormState, formData: FormData): Promise
   if (error) return { error: `저장하지 못했습니다. (${error.message})` };
   // 목록에서 뺀 포트폴리오 이미지 파일을 지운다(본인 폴더 정책). 실패해도 프로필 저장은 끝났으므로 막지 않는다.
   const ownRemoved = removedImages.filter((p) => p.startsWith(`${user.id}/`));
-  if (ownRemoved.length) await supabase.storage.from("portfolios").remove(ownRemoved);
+  if (ownRemoved.length) {
+    const { error: rmErr } = await supabase.storage.from("portfolios").remove(ownRemoved);
+    if (rmErr) console.error("portfolio remove failed", user.id, rmErr.message);
+  }
 
   revalidatePath("/", "layout");
   if (nextRaw) redirect(safeNext(nextRaw));

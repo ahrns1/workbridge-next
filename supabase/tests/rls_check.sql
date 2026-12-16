@@ -1,8 +1,8 @@
--- 다른 계정 RLS 시험 (RFP 8.1-2)와 지원 처리 시험 (RFP 3.2.4, 3.3), 포트폴리오 이미지 (RFP 5). 95개 항목.
+-- 다른 계정 RLS 시험 (RFP 8.1-2)와 지원 처리 시험 (RFP 3.2.4, 3.3), 포트폴리오 이미지 (RFP 5). 97개 항목.
 -- 실행: npx supabase db query --remote --yes -f supabase/tests/rls_check.sql
 -- auth.users의 앞 세 계정을 A(의뢰인), B, C(프리랜서)로 쓴다. 계정은 3개 이상 있어야 한다.
 -- 모든 변경은 트랜잭션 안에서 하고, 끝에 결과를 오류(RESULT_B)로 내보내 전부 되돌린다. 서버에 남는 것은 없다.
--- 판정: 결과에 FAIL 줄이 없고 lines=95이면 통과다.
+-- 판정: 결과에 FAIL 줄이 없고 lines=97이면 통과다.
 begin;
 create or replace function pg_temp.as_user(uid uuid) returns void language plpgsql as $f$
 begin
@@ -430,6 +430,14 @@ begin
   exception when others then r := r || 'T94 ok more than 6 rejected: ' || sqlstate || E'\n'; end; reset role;
   perform pg_temp.as_user(c); update public.profiles set portfolio_images = '{}' where id = b; get diagnostics n = row_count; reset role;
   r := r || case when n = 0 then 'T95 ok other user cannot change images' else 'T95 FAIL rows=' || n end || E'\n';
+  begin perform pg_temp.as_user(b);
+    update public.profiles set portfolio_images = array['https://other0project.supabase.co/storage/v1/object/public/portfolios/' || b::text || '/1-0.png'] where id = b;
+    r := r || 'T96 FAIL other project host accepted' || E'\n';
+  exception when others then r := r || 'T96 ok other project host rejected: ' || sqlstate || E'\n'; end; reset role;
+  begin perform pg_temp.as_user(b);
+    update public.profiles set portfolio_images = array[null::text] where id = b;
+    r := r || 'T97 FAIL null element accepted' || E'\n';
+  exception when others then r := r || 'T97 ok null element rejected: ' || sqlstate || E'\n'; end; reset role;
   raise exception 'done';
 exception when others then
   raise exception 'RESULT_B%', E'\n' || (select coalesce(string_agg(l, E'\n'),'') from regexp_split_to_table(r, E'\n') l where l ~ 'FAIL|T8|T9') || E'\nlines=' || (select count(*) from regexp_split_to_table(r, E'\n') l where l <> '') || 'last error: ' || sqlstate || ' ' || sqlerrm;

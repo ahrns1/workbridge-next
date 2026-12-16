@@ -1,8 +1,8 @@
 "use client";
 // 포트폴리오 이미지(RFP 5): 브라우저에서 본인 폴더(portfolios/{user_id}/)로 올리고, 공개 주소 목록을 폼에 담는다.
 // 버킷 정책이 남의 폴더 쓰기를 막고, 저장할 때 서버와 DB 검사 제약이 주소를 다시 검사한다.
-// 목록에서 뺀 이미지 파일은 저장할 때 서버가 지운다.
-import { useState } from "react";
+// 목록에서 뺀 이미지 파일: 저장된 것은 저장할 때 서버가, 아직 저장하지 않은 것은 빼는 즉시 브라우저가 지운다.
+import { useState, useSyncExternalStore } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { safeImageUrl } from "@/lib/image";
 
@@ -13,6 +13,17 @@ export function PortfolioField({ userId, initialUrls }: { userId: string; initia
   const [urls, setUrls] = useState<string[]>(initialUrls);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 화면 스크립트가 붙기 전에 고른 파일은 변경 이벤트가 사라진다. 붙은 뒤에만 입력을 켠다.
+  const ready = useSyncExternalStore(() => () => {}, () => true, () => false);
+
+  // 이번 화면에서 올렸지만 아직 저장하지 않은 이미지는 빼는 즉시 파일도 지운다(저장된 이미지는 저장 때 서버가 지운다).
+  async function remove(u: string) {
+    setUrls((prev) => prev.filter((x) => x !== u));
+    if (initialUrls.includes(u)) return;
+    const marker = "/object/public/portfolios/";
+    const path = u.slice(u.indexOf(marker) + marker.length);
+    if (path.startsWith(`${userId}/`)) await createClient().storage.from("portfolios").remove([path]);
+  }
 
   async function onChange(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
@@ -51,7 +62,7 @@ export function PortfolioField({ userId, initialUrls }: { userId: string; initia
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={safeImageUrl(u)!} alt={`포트폴리오 이미지 ${i + 1}`} className="aspect-square w-full rounded-lg border border-border object-cover" />
               )}
-              <button type="button" onClick={() => setUrls((prev) => prev.filter((x) => x !== u))}
+              <button type="button" onClick={() => remove(u)}
                 className="absolute right-1 top-1 rounded-md bg-background/90 px-2 py-0.5 text-xs" aria-label={`포트폴리오 이미지 ${i + 1} 빼기`}>
                 빼기
               </button>
@@ -62,7 +73,7 @@ export function PortfolioField({ userId, initialUrls }: { userId: string; initia
       )}
       {urls.length < PORTFOLIO_MAX && (
         <input id="portfolio_images" aria-label="포트폴리오 이미지 올리기" type="file" multiple accept="image/png,image/jpeg,image/webp"
-          onChange={onChange} disabled={busy} className="text-sm" />
+          onChange={onChange} disabled={busy || !ready} className="text-sm" />
       )}
       {busy && <p className="text-sm text-muted-foreground">올리는 중</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
