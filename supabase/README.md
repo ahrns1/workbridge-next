@@ -121,9 +121,9 @@ erDiagram
 | 이메일 확인 (`email.enable_confirmations`) | 켬 | 확인 메일 링크를 눌러야 로그인된다 |
 | 메일 발송 | Gmail SMTP(2026-12-11 사용자가 대시보드에 입력) | 발송 한도 시간당 10통(`email_sent: 10`, `config pull`로 확인). SMTP 항목은 `config pull` 결과에 나오지 않는다. 연결 증거는 새 이메일 계정의 확인 메일 수신이다. 앱 비밀번호는 저장소에 없다 |
 | Google 로그인 | 켬 | Client ID는 `config.jsonc`에 있다. Secret은 대시보드에만 있고 저장소에 없다 |
-| Site URL | `http://localhost:3000` | 새 앱은 가입과 로그인 때 돌아올 주소를 직접 넘기므로 이 값에 기대지 않는다 |
+| Site URL | `https://workbridge-next.vercel.app` | 2026-12-17 배포 주소로 바꿨다(`config push`, 바뀐 항목은 이 값 하나). 앱은 가입과 로그인 때 돌아올 주소를 직접 넘긴다 |
 | Redirect URLs | `https://workbridge-next.vercel.app/**`, `http://localhost:3000/**` | |
-| 같은 이메일 계정 연결 | Supabase 기본(확인된 이메일끼리 자동 연결) | 이메일 확인을 켠 상태라 확인 안 된 이메일 계정이 Google 계정과 합쳐지지 않는다. 계정 탈취 시험은 남은 일이다 |
+| 같은 이메일 계정 연결 | Supabase 기본(확인된 이메일끼리 자동 연결) | 이메일 확인을 켠 상태라 확인 안 된 이메일 계정이 Google 계정과 합쳐지지 않는다. 정책과 화면 시험 결과(2026-12-17)는 서버 인터페이스 명세서 1.6절에 있다 |
 
 - `config.jsonc`는 원격 설정을 `npx supabase config pull`로 받은 것이다. 설정을 바꿀 때는 `config push`(원격 변경, `--yes` 필요) 전에 `--yes` 없이 실행해 차이 목록을 먼저 본다.
 
