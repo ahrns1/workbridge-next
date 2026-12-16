@@ -4,7 +4,7 @@
 
 - 배포 주소: https://workbridge-next.vercel.app
 - 저장소: https://github.com/ahrns1/workbridge-next
-- 문서: [ERD](docs/ERD.md) ([그림](docs/ERD.png)), [서버 인터페이스 명세서](docs/API.md), [DB 권한과 상태값](supabase/README.md)
+- 문서: [ERD](docs/ERD.md) ([그림](docs/team1_ERD_v1.0.png)), [서버 인터페이스 명세서](docs/API.md), [DB 권한과 상태값](supabase/README.md)
 
 ## 기능
 

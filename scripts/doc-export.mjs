@@ -1,6 +1,6 @@
 // 제출 문서 내보내기: 마크다운을 PDF로, ERD의 mermaid 그림을 PNG로 만든다.
-// 사용: node scripts/doc-export.mjs pdf docs/API.md docs/1팀_API_v1.0.pdf
-//       node scripts/doc-export.mjs png docs/ERD.md docs/ERD.png
+// 사용: node scripts/doc-export.mjs pdf docs/API.md docs/team1_API_v1.0.pdf
+//       node scripts/doc-export.mjs png docs/ERD.md docs/team1_ERD_v1.0.png
 // 헤드리스 Chrome으로 렌더링한다. marked와 mermaid는 jsdelivr에서 읽는다(인터넷 필요).
 import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
 import { execFileSync } from "node:child_process";

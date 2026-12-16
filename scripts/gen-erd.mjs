@@ -79,7 +79,7 @@ const lines = [];
 lines.push("# 워크브릿지 ERD");
 lines.push("");
 lines.push("- 이 문서는 `scripts/gen-erd.mjs`가 Supabase DB의 실제 열과 키를 읽어 만든다. 손으로 고치지 않는다.");
-lines.push("- 그림 파일: `docs/ERD.png`. 원본: 이 문서의 mermaid 블록(GitHub에서 그림으로 보인다).");
+lines.push("- 그림 파일: `docs/team1_ERD_v1.0.png`. 원본: 이 문서의 mermaid 블록(GitHub에서 그림으로 보인다).");
 lines.push("- 권한(RLS)과 상태 전환은 `supabase/README.md`에 있다. 표를 만드는 SQL은 `supabase/migrations/`에 있다.");
 lines.push("");
 lines.push("## 관계도");
