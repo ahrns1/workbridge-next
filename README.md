@@ -80,6 +80,25 @@ docs/               ERD, 서버 인터페이스 명세서
    3. 실행합니다: `npx supabase db query --linked -f supabase/seed_demo.sql`
    4. 프로젝트 목록에 `[시연]` 프로젝트 6개가 보이고, 그중 2개에 지원 1건씩이 있습니다. 의뢰인 계정의 알림에 새 지원 알림 2건이 보입니다.
 
+## 화면 자동 시험 (Playwright)
+
+배포 주소에서 시험 전용 계정으로 실제 화면을 누르고 확인합니다. 계정은 `.env.test.local`(git 제외)에 둡니다. 계정 3개(의뢰인 `wb-e2e-client@example.com`, 프리랜서 `wb-e2e-free1@`, `wb-e2e-free2@`)는 2026-12-16에 DB에서 이메일 확인된 상태로 만들었습니다. 비밀번호는 그 파일에만 있습니다. 운영 전에는 이 세 계정을 지웁니다.
+
+| 파일 | 시험 |
+|---|---|
+| `e2e/remaining.spec.ts` | 직접 거절, 모집 마감, 자동 거절(프리랜서 2명), 서명 전 계약 취소, 금액 거부 |
+| `e2e/concurrency.spec.ts` | 지원 두 건 동시 수락, 지원 등록과 수락 동시 실행(각 5회) |
+| `e2e/auth-settings.spec.ts` | 이메일 확인 필수 설정(같은 이메일 계정 자동 연결의 탈취 방어 전제) |
+| `e2e/session-refresh.spec.ts` | 접근 토큰 만료(1시간) 뒤 로그인 유지. 65분 걸려서 `E2E_LONG=1`일 때만 돕니다 |
+
+```bash
+npx playwright install chromium   # 처음 한 번
+npm run test:e2e                  # 65분 시험 제외 전체
+E2E_LONG=1 npx playwright test e2e/session-refresh.spec.ts
+```
+
+시험은 제목이 `E2E-`로 시작하는 프로젝트를 만듭니다. 끝나면 `npx supabase db query --remote --yes -f supabase/tests/e2e_cleanup.sql`로 그 프로젝트와 딸린 지원, 계약, 알림을 지웁니다(시험 의뢰인 계정 소유만). 결과의 `left_projects`가 0이면 끝입니다. 토스 결제창과 Google 로그인은 외부 화면이라 자동화하지 않습니다.
+
 ## 권한(RLS) 요약
 
 표 9개 모두 RLS를 켰습니다. 브라우저가 REST로 직접 요청해도 아래 규칙을 지납니다. 자세한 내용은 [supabase/README.md](supabase/README.md)에 있습니다.

@@ -41,3 +41,7 @@ yarn-error.log*
 next-env.d.ts
 !.env.example
 supabase/.temp/
+
+# Playwright 결과
+/test-results/
+/playwright-report/
