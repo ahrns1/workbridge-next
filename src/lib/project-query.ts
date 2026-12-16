@@ -26,6 +26,12 @@ export async function searchProjects(q: ProjectQuery): Promise<{ rows: ProjectRo
   query = query.order("created_at", { ascending: false }).order("id");
   const from = (q.page - 1) * PAGE_SIZE;
   const { data, count, error } = await query.range(from, from + PAGE_SIZE - 1);
+  // 결과보다 큰 쪽 번호는 PostgREST가 범위 오류(PGRST103, 416)를 돌려준다. 오류가 아니라 빈 쪽으로 본다.
+  // 전체 개수는 1쪽 조회로 다시 받아 쪽 번호 목록이 그대로 보이게 한다.
+  if (error && (error.code === "PGRST103" || (error as { status?: number }).status === 416) && q.page > 1) {
+    const first = await searchProjects({ ...q, page: 1 });
+    return { rows: [], total: first.total, error: first.error };
+  }
   return { rows: (data as ProjectRow[] | null) ?? [], total: count ?? 0, error: !!error };
 }
 

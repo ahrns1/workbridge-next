@@ -7,6 +7,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { ProjectForm } from "../project-form";
 
 export const metadata = { title: "프로젝트 등록 | 워크브릿지" };
+// 예산 단계의 AI 단가 분석이 이 화면의 서버 함수로 돈다(최대 약 3분).
+export const maxDuration = 180;
 
 async function NewProjectBody() {
   const { profile } = await requireCompleteProfile("/projects/new");

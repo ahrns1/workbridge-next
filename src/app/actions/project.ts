@@ -51,30 +51,30 @@ function readFields(fd: FormData, original?: Original): { fields?: Partial<Field
   if (!description || description.length > 5000) return { error: "설명을 1~5000자로 적어 주세요.", step: 1 };
 
   const duration = int(fd, "duration_days", 1, 365);
-  if (duration === null) return { error: "예상 기간은 1~365일로 적어 주세요.", step: 2 };
+  if (duration === null) return { error: "예상 기간은 1~365일로 적어 주세요.", step: 3 };
 
   let schedule: Pick<Fields, LockedKey> | null = null;
   if (!original?.locked) {
     const budgetMin = int(fd, "budget_min", 1, BUDGET_MAX_MANWON);
     const budgetMax = int(fd, "budget_max", 1, BUDGET_MAX_MANWON);
-    if (budgetMin === null || budgetMax === null) return { error: `예산은 1~${BUDGET_MAX_MANWON.toLocaleString("ko-KR")}만 원 사이 정수로 적어 주세요.`, step: 2 };
-    if (budgetMax < budgetMin) return { error: "최대 예산은 최소 예산보다 작을 수 없습니다.", step: 2 };
+    if (budgetMin === null || budgetMax === null) return { error: `예산은 1~${BUDGET_MAX_MANWON.toLocaleString("ko-KR")}만 원 사이 정수로 적어 주세요.`, step: 3 };
+    if (budgetMax < budgetMin) return { error: "최대 예산은 최소 예산보다 작을 수 없습니다.", step: 3 };
     const startDate = str(fd, "recruit_start");
     const endDate = str(fd, "recruit_end");
     const start = startOfDayKst(startDate);
     const end = endOfDayKst(endDate);
-    if (!start || !end) return { error: "모집 시작일과 마감일을 골라 주세요.", step: 2 };
+    if (!start || !end) return { error: "모집 시작일과 마감일을 골라 주세요.", step: 3 };
     const today = todayKst();
-    if (startDate !== original?.start && startDate < today) return { error: "모집 시작일은 오늘 이후로 골라 주세요.", step: 2 };
-    if (endDate < startDate) return { error: "마감일은 시작일과 같거나 뒤여야 합니다.", step: 2 };
-    if (endDate !== original?.end && endDate < today) return { error: "마감일은 오늘 이후로 골라 주세요.", step: 2 };
+    if (startDate !== original?.start && startDate < today) return { error: "모집 시작일은 오늘 이후로 골라 주세요.", step: 3 };
+    if (endDate < startDate) return { error: "마감일은 시작일과 같거나 뒤여야 합니다.", step: 3 };
+    if (endDate !== original?.end && endDate < today) return { error: "마감일은 오늘 이후로 골라 주세요.", step: 3 };
     schedule = { budget_min: budgetMin * MANWON, budget_max: budgetMax * MANWON, recruit_start_at: start, recruit_end_at: end };
   }
 
   const picked = fd.getAll("skills").map(String);
   const custom = str(fd, "skills_custom").split(",");
   const skills = normalizeSkills([...picked, ...custom]);
-  if (skills.length === 0) return { error: "필요한 기술을 하나 이상 골라 주세요.", step: 3 };
+  if (skills.length === 0) return { error: "필요한 기술을 하나 이상 골라 주세요.", step: 2 };
 
   return { fields: { title, description, category, skills, duration_days: duration, ...schedule } };
 }

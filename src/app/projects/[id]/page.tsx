@@ -13,7 +13,14 @@ import { buttonVariants } from "@/components/ui/button";
 import { DeleteProjectButton } from "./delete-button";
 import { toggleBookmark } from "@/app/actions/bookmark";
 
-export const metadata = { title: "프로젝트 | 워크브릿지" };
+// 탭 제목에 프로젝트 제목을 쓴다. 삭제되었거나 볼 수 없는 프로젝트는 기본 제목.
+export async function generateMetadata(props: PageProps<"/projects/[id]">) {
+  const { id } = await props.params;
+  if (!isUuid(id)) return { title: "프로젝트 | 워크브릿지" };
+  const supabase = await createClient();
+  const { data } = await supabase.from("project_list").select("title, deleted_at").eq("id", id).maybeSingle();
+  return { title: `${data && !data.deleted_at ? data.title : "프로젝트"} | 워크브릿지` };
+}
 
 const NOTICE: Record<string, string> = {
   created: "프로젝트를 등록했습니다.",

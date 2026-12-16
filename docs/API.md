@@ -101,7 +101,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 입력 | 1단계 `title`, `category`, `description`. 2단계 `budget_min`, `budget_max`(만 원), `duration_days`, `recruit_start`, `recruit_end`(날짜). 3단계 `skills[]`, `skills_custom` |
+| 입력 | 1단계(기본 정보) `title`, `category`, `description`. 2단계(필요 기술) `skills[]`, `skills_custom`. 3단계(일정과 예산) `duration_days`, `budget_min`, `budget_max`(만 원), `recruit_start`, `recruit_end`(날짜). 3단계에서 `runDraftEstimate`(9.3)로 예산 칸을 채울 수 있다 |
 | 출력 | 성공: `redirect("/projects/{id}?created=1")`. 실패: `{ error, step }`(틀린 단계를 다시 연다) |
 | 인증 | 세션 필수. 역할이 없으면 역할 선택, 프로필이 덜 찼으면 프로필로 보낸 뒤 돌아온다 |
 | 권한 | 의뢰인만(서버 검사와 RLS, 시험 T05, T06) |
@@ -309,6 +309,16 @@
 | 출력 | `redirect("/projects/{id}?updated=1")`. 막히면 `?error=locked` |
 | 권한 | 의뢰인 본인, 지원자가 없고 계약 전일 때만(DB 트리거가 다시 막는다) |
 | 부수 효과 | 프로젝트 예산을 총액의 90%~110%(만 원 단위)로 바꾼다 |
+
+### 9.3 `runDraftEstimate` (Server Action, 등록 전 분석)
+
+| 항목 | 내용 |
+|---|---|
+| 입력 | `{ title, description, category, skills[], duration_days }`(등록 폼 1~3단계에 적은 값. 등록 화면의 "AI로 예산 추정" 버튼이 보낸다) |
+| 출력 | `{ summary, items[], total, min, max }`(`min`, `max`는 총액의 90%~110%, 만 원) 또는 `{ error }`(입력 부족, 키 없음, 하루 상한, 두 모델 모두 붐빔, 3분 초과, 형식 불일치, 저장 실패) |
+| 인증 | 세션 필수 |
+| 권한 | 역할이 의뢰인인 사용자만(서버 검사와 RLS, 시험 T98~T101) |
+| 부수 효과 | 의뢰인마다 24시간 5회 상한(`project_id`가 빈 분석 행으로 센다). 분석 방식과 모델, 오류 분류는 9.1과 같고, 입력에 현재 예산이 없다. 통과한 결과만 `ai_estimates`에 `project_id` 없이 저장한다. 화면은 결과 범위로 예산 칸을 채우고, 등록은 사용자가 따로 누른다. 화면 서버 함수 상한 180초(`/projects/new`의 `maxDuration`) |
 
 ## 10. 알림 종류
 

@@ -97,7 +97,7 @@ erDiagram
 
 - 반영: `npx supabase db push --remote` (원격 변경은 `--yes`가 필요하다. 먼저 `--dry-run`으로 대상 파일을 본다)
 - 기록 확인: `npx supabase migration list --remote`
-- RLS 시험: `npx supabase db query --remote --yes -f supabase/tests/rls_check.sql`. 결과에 FAIL 줄이 없고 `lines=91`이면 통과다. 시험 데이터는 모두 되돌린다.
+- RLS 시험: `npx supabase db query --remote --yes -f supabase/tests/rls_check.sql`. 결과에 FAIL 줄이 없고 `lines=101`이면 통과다. 시험 데이터는 모두 되돌린다.
 - 보안 점검: `npx supabase db advisors --remote`
 
 ## Storage
@@ -111,6 +111,7 @@ erDiagram
 - 시험(되돌림): 본인 폴더 올리기 허용, 남의 폴더 올리기 거부(42501). 삭제는 SQL로 직접 할 수 없어(Storage 보호 장치) 정책 문장으로만 확인했다.
 - 화면 자동 시험(`e2e/storage.spec.ts`, 2026-12-16): 배포 주소에서 올리기, 저장, 공개 주소 200, 공개 프로필 표시, 남의 폴더 거부 통과. 포트폴리오는 2장 올리기, 공개 프로필 표시, 1장 빼고 저장하면 버킷 파일 삭제, 끝에 폴더 비움까지 통과.
 - 포트폴리오 마이그레이션: `20261216000001`(버킷, 정책, 열, 검사 제약), `20261216000002`(검사 보강), `20261216000003`(000002의 올리기 파일 수 상한 정책이 정책 안 `storage.objects` 하위 조회로 모든 올리기를 "The database schema is invalid or incompatible." 오류로 막아 원래 정책으로 되돌림, 약 8분 중단). DB 시험 T92~T97.
+- 등록 전 AI 분석(`20261216000004`, 2026-12-16 피드백 반영): `ai_estimates.project_id`를 비울 수 있게 하고, 비어 있으면 역할이 의뢰인인 본인만 저장하도록 insert 정책을 바꿨다. 의뢰인마다 24시간 5회 상한은 서버가 이 행으로 센다. DB 시험 T98~T101.
 
 ## 인증 설정 (RFP 3.1.1 기록, 2026-12-11 `config pull`로 확인)
 

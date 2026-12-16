@@ -73,12 +73,12 @@ docs/               ERD, 서버 인터페이스 명세서
 2. 표, 정책, 함수를 만듭니다: `npx supabase db push` (먼저 `--dry-run`으로 적용할 파일을 봅니다)
 3. 인증 설정을 맞춥니다: 대시보드 Authentication > URL Configuration에서 Redirect URLs에 `https://<배포 주소>/**`와 `http://localhost:3000/**`를 넣습니다. Google 로그인은 Authentication > Sign In / Providers > Google에 OAuth Client ID와 Secret을 넣습니다.
 4. 결제 승인 함수를 배포하고 시크릿을 넣습니다: `npx supabase functions deploy pay-confirm --use-api`. 토스 테스트 시크릿 키는 Supabase 대시보드 Edge Functions > Secrets에서 이름 `TOSS_SECRET_KEY`로 넣습니다(명령 줄에 키를 쓰지 않습니다).
-5. 권한 시험을 돌립니다: `npx supabase db query --linked -f supabase/tests/rls_check.sql` 결과에 FAIL 줄이 없고 `lines=97`이면 통과입니다. 시험 데이터는 모두 되돌립니다(끝의 `P0001 done` 오류는 정상 종료 표시입니다).
+5. 권한 시험을 돌립니다: `npx supabase db query --linked -f supabase/tests/rls_check.sql` 결과에 FAIL 줄이 없고 `lines=101`이면 통과입니다. 시험 데이터는 모두 되돌립니다(끝의 `P0001 done` 오류는 정상 종료 표시입니다).
 6. 시드 데이터를 넣습니다.
    1. 배포 화면에서 계정 두 개를 가입합니다. 하나는 의뢰인, 하나는 프리랜서 역할을 고르고 프로필을 저장합니다.
    2. `supabase/seed_demo.sql` 맨 위의 두 이메일을 그 계정으로 바꿉니다.
    3. 실행합니다: `npx supabase db query --linked -f supabase/seed_demo.sql`
-   4. 프로젝트 목록에 `[시연]` 프로젝트 6개가 보이고, 그중 2개에 지원 1건씩이 있습니다. 의뢰인 계정의 알림에 새 지원 알림 2건이 보입니다.
+   4. 프로젝트 목록에 `[시연]` 프로젝트 11개가 보이고(한 페이지 10개를 넘어 2쪽이 생깁니다), 그중 2개에 지원 1건씩이 있습니다. 의뢰인 계정의 알림에 새 지원 알림 2건이 보입니다.
 
 ## 화면 자동 시험 (Playwright)
 

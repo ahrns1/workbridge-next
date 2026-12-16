@@ -1,8 +1,8 @@
--- 다른 계정 RLS 시험 (RFP 8.1-2)와 지원 처리 시험 (RFP 3.2.4, 3.3), 포트폴리오 이미지 (RFP 5). 97개 항목.
+-- 다른 계정 RLS 시험 (RFP 8.1-2)와 지원 처리 시험 (RFP 3.2.4, 3.3), 포트폴리오 이미지 (RFP 5), 등록 전 AI 분석. 101개 항목.
 -- 실행: npx supabase db query --remote --yes -f supabase/tests/rls_check.sql
 -- auth.users의 앞 세 계정을 A(의뢰인), B, C(프리랜서)로 쓴다. 계정은 3개 이상 있어야 한다.
 -- 모든 변경은 트랜잭션 안에서 하고, 끝에 결과를 오류(RESULT_B)로 내보내 전부 되돌린다. 서버에 남는 것은 없다.
--- 판정: 결과에 FAIL 줄이 없고 lines=97이면 통과다.
+-- 판정: 결과에 FAIL 줄이 없고 lines=101이면 통과다.
 begin;
 create or replace function pg_temp.as_user(uid uuid) returns void language plpgsql as $f$
 begin
@@ -373,6 +373,23 @@ begin
   exception when others then r := r || 'T85 ok non-owner cannot save: ' || sqlstate || E'\n'; end; reset role;
   perform pg_temp.as_user(c); select count(*) into n from public.ai_estimates; reset role;
   r := r || case when n = 0 then 'T86 ok others cannot read estimate' else 'T86 FAIL ' || n end || E'\n';
+  -- 마이그레이션 20261216000004: 등록 전 분석(프로젝트 없이 의뢰인 본인 이름으로 저장)
+  perform pg_temp.as_user(a);
+  insert into public.ai_estimates (project_id, client_id, model, summary, items, total_amount)
+  values (null, a, 'test', '요약', '[{"name":"로그인","description":"x","amount":100000,"reason":"y"}]'::jsonb, 100000);
+  reset role; r := r || 'T98 ok client saves draft estimate' || E'\n';
+  begin perform pg_temp.as_user(b);
+    insert into public.ai_estimates (project_id, client_id, model, summary, items, total_amount)
+    values (null, b, 'test', '요약', '[{"name":"로그인","description":"x","amount":100000,"reason":"y"}]'::jsonb, 100000);
+    r := r || 'T99 FAIL freelancer saved draft estimate' || E'\n';
+  exception when others then r := r || 'T99 ok freelancer cannot save draft: ' || sqlstate || E'\n'; end; reset role;
+  begin perform pg_temp.as_user(b);
+    insert into public.ai_estimates (project_id, client_id, model, summary, items, total_amount)
+    values (null, a, 'test', '요약', '[{"name":"로그인","description":"x","amount":100000,"reason":"y"}]'::jsonb, 100000);
+    r := r || 'T100 FAIL saved draft as another user' || E'\n';
+  exception when others then r := r || 'T100 ok cannot save draft as another user: ' || sqlstate || E'\n'; end; reset role;
+  perform pg_temp.as_user(c); select count(*) into n from public.ai_estimates; reset role;
+  r := r || case when n = 0 then 'T101 ok others cannot read draft estimate' else 'T101 FAIL ' || n end || E'\n';
   -- 마이그레이션 20261214000003: 실패 기록과 승인 경합, 다른 결제 키
   perform pg_temp.as_user(a);
   insert into public.projects (client_id, title, description, category, skills, budget_min, budget_max, duration_days, recruit_end_at)

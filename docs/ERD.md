@@ -307,7 +307,7 @@ AI 단가 분석 결과. 구조 검증을 통과한 결과만 저장한다.
 | 열 | 형식 | 비어도 됨 | 기본값 | 키 | 설명 |
 |---|---|---|---|---|---|
 | id | uuid | 아니요 | `gen_random_uuid()` | PK |  |
-| project_id | uuid | 아니요 |  | FK → projects |  |
+| project_id | uuid | 예 |  | FK → projects |  |
 | client_id | uuid | 아니요 |  | FK → profiles |  |
 | model | text | 아니요 |  |  | 분석에 쓴 AI 모델 이름 |
 | summary | text | 아니요 |  |  | 범위 요약과 견적 전제 |

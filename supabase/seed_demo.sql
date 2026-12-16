@@ -2,7 +2,7 @@
 -- 계정은 SQL로 만들지 않는다. 화면에서 가입하고 역할과 프로필을 저장한 계정 두 개의 이메일을 아래에 넣는다.
 --   의뢰인 계정 1개(역할 client), 프리랜서 계정 1개(역할 freelancer)
 -- 실행: npx supabase db query --remote --yes -f supabase/seed_demo.sql
--- 결과: 의뢰인의 프로젝트 6개(카테고리 4종, 예산과 마감일이 다름), 그중 2개에 프리랜서 지원 1건씩.
+-- 결과: 의뢰인의 프로젝트 11개(카테고리 4종, 예산과 마감일이 다름, 한 페이지 10개를 넘어 2쪽이 생김), 그중 2개에 프리랜서 지원 1건씩.
 -- 다시 실행해도 같은 제목의 시연 프로젝트는 한 번만 만든다. 지우려면 맨 아래 주석의 삭제 문을 쓴다.
 
 do $$
@@ -33,7 +33,17 @@ begin
     ('[시연] 제품 소개 영상 1분 편집', '영상', array['Premiere Pro','After Effects'], 80, 150, 10, 5, false,
      '촬영 원본을 받아 1분 길이 제품 소개 영상으로 편집합니다. 자막과 모션 포함.'),
     ('[시연] 사내 문서 정리 자동화', '기타', array['Python'], 100, 200, 20, 12, false,
-     '엑셀 보고서를 매주 모아 요약 문서를 만드는 스크립트를 의뢰합니다.')
+     '엑셀 보고서를 매주 모아 요약 문서를 만드는 스크립트를 의뢰합니다.'),
+    ('[시연] 학원 수강 신청 웹사이트', '웹 개발', array['Vue.js','Spring','Java'], 500, 900, 60, 18, false,
+     '수강 과목 조회, 신청, 결제 확인 화면과 관리자 수강생 관리 화면을 만듭니다.'),
+    ('[시연] 동네 가게 주문 앱(안드로이드, iOS)', '웹 개발', array['Flutter','Kotlin','Swift'], 600, 1000, 60, 20, false,
+     '메뉴 조회와 포장 주문, 주문 알림이 되는 앱을 만듭니다. 서버는 이미 있습니다.'),
+    ('[시연] 데이터 대시보드 화면 구축', '웹 개발', array['React','TypeScript','Python','Django'], 350, 600, 30, 9, false,
+     '매출과 재고 데이터를 차트로 보여 주는 사내 대시보드를 만듭니다. 데이터 API 포함.'),
+    ('[시연] 상세페이지 디자인 3종', '디자인', array['Photoshop','Figma'], 60, 100, 7, 4, false,
+     '온라인 쇼핑몰 상품 3개의 상세페이지를 디자인합니다. 사진은 제공합니다.'),
+    ('[시연] 유튜브 채널 인트로 모션', '영상', array['After Effects'], 40, 80, 7, 3, false,
+     '채널 로고가 들어간 5초 인트로 모션 영상을 만듭니다.')
   ) as t(title, category, skills, bmin, bmax, days, open_days, with_application, description)
   loop
     if exists (select 1 from public.projects where client_id = v_client and title = r.title and deleted_at is null) then
