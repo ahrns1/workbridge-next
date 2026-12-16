@@ -15,11 +15,14 @@ const CLIENT = { email: env("E2E_CLIENT_EMAIL"), password: env("E2E_CLIENT_PASSW
 const FREE1 = { email: env("E2E_FREE1_EMAIL"), password: env("E2E_FREE1_PASSWORD"), name: "시험프리랜서1" };
 const STAMP = new Date().toISOString().slice(5, 19).replace(/[-:T]/g, "");
 const RUN = `E2E-${STAMP}`;
-const NEW = {
-  email: `wb-e2e-new-${STAMP}@example.com`,
-  password: `Wb!${Math.random().toString(36).slice(2, 12)}${Math.random().toString(36).slice(2, 6)}`,
-  name: `새가입자${STAMP.slice(-4)}`,
-};
+// 새 계정은 시험마다 따로 만든다(G3, G4).
+function newAccount(tag: string) {
+  return {
+    email: `wb-e2e-new-${STAMP}-${tag.toLowerCase()}@example.com`,
+    password: `Wb!${Math.random().toString(36).slice(2, 12)}${Math.random().toString(36).slice(2, 6)}`,
+    name: `새가입자${STAMP.slice(-4)}${tag}`,
+  };
+}
 
 function sql(query: string) {
   execFileSync("npx", ["supabase", "db", "query", "--remote", "--yes", query], { stdio: "pipe" });
@@ -83,6 +86,62 @@ async function openContract(page: Page, title: string) {
   await page.goto("/me/contracts");
   await page.getByRole("link").filter({ hasText: title }).click();
   await page.waitForURL(/\/contracts\//);
+}
+
+// 새 계정 하나로 가입, 로그인, 역할 선택, 프로필, 지원, 알림, 수락, 금액 합의, 양측 서명까지(G3, G4 공통).
+async function signupThroughSigned(browser: Browser, client: Page, tag: string) {
+  const NEW = newAccount(tag);
+  const ctx = await browser.newContext();
+  const me = await ctx.newPage();
+  me.on("dialog", (d) => d.accept());
+  // 1 화면에서 가입
+  await me.goto("/signup");
+  await me.getByLabel("이름").fill(NEW.name);
+  await me.getByLabel("이메일").fill(NEW.email);
+  await me.getByLabel("비밀번호 (8자 이상)").fill(NEW.password);
+  await me.getByRole("button").filter({ hasText: "가입" }).first().click();
+  await expect(me.getByText(`${NEW.email}로 확인 메일을 보냈습니다.`)).toBeVisible();
+  // 2 확인 메일 링크 누르기를 DB로 대신
+  sql(`update auth.users set email_confirmed_at = now() where email = '${NEW.email}' and email_confirmed_at is null`);
+  // 3 로그인, 역할 선택, 프로필
+  await me.goto("/login");
+  await me.getByLabel("이메일").fill(NEW.email);
+  await me.getByLabel("비밀번호").fill(NEW.password);
+  await me.getByRole("button", { name: "로그인", exact: true }).click();
+  await me.waitForURL(/\/onboarding\/role/);
+  await me.getByRole("button", { name: /^프리랜서/ }).click();
+  await me.waitForURL(/\/me\/profile/);
+  await me.getByRole("checkbox", { name: "웹 개발", exact: true }).check();
+  await me.getByRole("checkbox", { name: "React", exact: true }).check();
+  await me.getByLabel("경력 연수 (필수)").fill("3");
+  await me.getByLabel("시간당 단가, 원 (필수)").fill("30000");
+  await me.getByRole("button", { name: /^저장/ }).click();
+  await expect(me.getByRole("navigation", { name: "내 메뉴" })).toBeVisible();
+
+  // 4 지원, 의뢰인 새 지원 알림, 수락, 새 계정 수락 알림 (8.1-8)
+  const p = await createProject(client, tag, [5, 10]);
+  await apply(me, p.id, "5");
+  await expectNotice(client, p.title, "새 지원자가 있습니다.");
+  await client.goto(`/me/projects/${p.id}`);
+  await client.locator("li").filter({ hasText: NEW.name }).getByRole("button", { name: "수락" }).click();
+  await expect(client.getByText("거래 단계: 계약 대기")).toBeVisible();
+  await expectNotice(me, p.title, "지원이 수락되었습니다.");
+  await expectApplicationStatus(me, p.title, "수락됨");
+
+  // 5 금액 제시, 동의, 양측 서명 (8.2-6 계약)
+  await openContract(client, p.title);
+  await client.getByLabel("합의 금액(만 원)").fill("5");
+  await client.getByLabel("작업 기간(일)").fill("10");
+  await client.getByRole("button", { name: "이 금액으로 제시" }).click();
+  await expect(client.getByText("합의 금액을 제시했습니다.")).toBeVisible();
+  await openContract(me, p.title);
+  await me.getByRole("button", { name: "동의하고 계약서 만들기" }).click();
+  await me.getByRole("button", { name: "계약서에 서명" }).click();
+  await expect(me.getByRole("button", { name: "계약서에 서명" })).toHaveCount(0);
+  await openContract(client, p.title);
+  await client.getByRole("button", { name: "계약서에 서명" }).click();
+
+  return { me, p, NEW };
 }
 
 test.describe.serial("수용 기준 빈틈 3개", () => {
@@ -159,55 +218,7 @@ test.describe.serial("수용 기준 빈틈 3개", () => {
 
   test("G3 8.1-8과 8.2-6: 새 계정 가입부터 지원, 알림, 수락, 계약, 양측 서명, 결제창 열림까지", async ({ browser }) => {
     test.setTimeout(600_000);
-    // 1 화면에서 가입
-    const ctx = await browser.newContext();
-    const me = await ctx.newPage();
-    me.on("dialog", (d) => d.accept());
-    await me.goto("/signup");
-    await me.getByLabel("이름").fill(NEW.name);
-    await me.getByLabel("이메일").fill(NEW.email);
-    await me.getByLabel("비밀번호 (8자 이상)").fill(NEW.password);
-    await me.getByRole("button").filter({ hasText: "가입" }).first().click();
-    await expect(me.getByText(`${NEW.email}로 확인 메일을 보냈습니다.`)).toBeVisible();
-    // 2 확인 메일 링크 누르기를 DB로 대신
-    sql(`update auth.users set email_confirmed_at = now() where email = '${NEW.email}' and email_confirmed_at is null`);
-    // 3 로그인, 역할 선택, 프로필
-    await me.goto("/login");
-    await me.getByLabel("이메일").fill(NEW.email);
-    await me.getByLabel("비밀번호").fill(NEW.password);
-    await me.getByRole("button", { name: "로그인", exact: true }).click();
-    await me.waitForURL(/\/onboarding\/role/);
-    await me.getByRole("button", { name: /^프리랜서/ }).click();
-    await me.waitForURL(/\/me\/profile/);
-    await me.getByRole("checkbox", { name: "웹 개발", exact: true }).check();
-    await me.getByRole("checkbox", { name: "React", exact: true }).check();
-    await me.getByLabel("경력 연수 (필수)").fill("3");
-    await me.getByLabel("시간당 단가, 원 (필수)").fill("30000");
-    await me.getByRole("button", { name: /^저장/ }).click();
-    await expect(me.getByRole("navigation", { name: "내 메뉴" })).toBeVisible();
-
-    // 4 지원, 의뢰인 새 지원 알림, 수락, 새 계정 수락 알림 (8.1-8)
-    const p = await createProject(client, "G3", [5, 10]);
-    await apply(me, p.id, "5");
-    await expectNotice(client, p.title, "새 지원자가 있습니다.");
-    await client.goto(`/me/projects/${p.id}`);
-    await client.locator("li").filter({ hasText: NEW.name }).getByRole("button", { name: "수락" }).click();
-    await expect(client.getByText("거래 단계: 계약 대기")).toBeVisible();
-    await expectNotice(me, p.title, "지원이 수락되었습니다.");
-    await expectApplicationStatus(me, p.title, "수락됨");
-
-    // 5 금액 제시, 동의, 양측 서명 (8.2-6 계약)
-    await openContract(client, p.title);
-    await client.getByLabel("합의 금액(만 원)").fill("5");
-    await client.getByLabel("작업 기간(일)").fill("10");
-    await client.getByRole("button", { name: "이 금액으로 제시" }).click();
-    await expect(client.getByText("합의 금액을 제시했습니다.")).toBeVisible();
-    await openContract(me, p.title);
-    await me.getByRole("button", { name: "동의하고 계약서 만들기" }).click();
-    await me.getByRole("button", { name: "계약서에 서명" }).click();
-    await expect(me.getByRole("button", { name: "계약서에 서명" })).toHaveCount(0);
-    await openContract(client, p.title);
-    await client.getByRole("button", { name: "계약서에 서명" }).click();
+    const { p } = await signupThroughSigned(browser, client, "G3");
 
     // 6 토스 테스트 결제창: 서버가 만든 주문 금액과 상품명으로 열린다.
     // 카드를 고르면 실제 카드사 인증 화면으로 넘어가므로 자동화는 여기서 멈춘다.
@@ -218,5 +229,50 @@ test.describe.serial("수용 기준 빈틈 3개", () => {
     await expect(toss.getByText("50,000원").first()).toBeVisible();
     await expect(toss.getByText(p.title).first()).toBeVisible();
     await expect(toss.getByText("실제 결제가 안되는 테스트입니다")).toBeVisible();
+  });
+
+  // G4: G3에 이어 사람이 토스 결제를 누르고, 나머지(납품, 완료 승인, 양쪽 리뷰, 공개 프로필)는 자동으로 잇는다.
+  // 실행: E2E_HUMAN_PAY=1 npx playwright test e2e/acceptance-gaps.spec.ts -g G4 --headed
+  // 결제창이 열리면 사람이 카드를 골라 결제를 끝낸다(최대 20분 기다림). 정리 SQL은 시험 뒤 따로 실행한다.
+  test("G4 8.2-6: 새 계정 하나로 가입부터 결제(사람), 납품, 완료 승인, 양쪽 리뷰까지", async ({ browser }) => {
+    test.skip(!process.env.E2E_HUMAN_PAY, "사람 결제가 필요한 시험: E2E_HUMAN_PAY=1과 --headed로만 실행");
+    test.setTimeout(1_800_000);
+    const { me, p, NEW } = await signupThroughSigned(browser, client, "G4");
+
+    // 1 사람 결제
+    await client.bringToFront();
+    await client.getByRole("button", { name: /결제하기$/ }).click();
+    console.log(`[사람 차례] 의뢰인 창의 토스 결제창에서 결제를 끝내 주세요. 프로젝트: ${p.title}, 금액 50,000원`);
+    await expect(client.getByTestId("contract-status")).toHaveText("작업 중", { timeout: 1_200_000 });
+    console.log("[결제 확인] 계약 상태: 작업 중");
+
+    // 2 납품 요청과 완료 승인(수수료 10% 정산)
+    await openContract(me, p.title);
+    await me.getByRole("button", { name: "납품 요청" }).click();
+    await expect(me.getByTestId("contract-status")).not.toHaveText("작업 중");
+    await openContract(client, p.title);
+    await client.getByRole("button", { name: "완료 승인" }).click();
+    await expect(client.getByTestId("contract-status")).toHaveText("완료");
+
+    // 3 양쪽 리뷰
+    for (const [page, text] of [[client, `${RUN} 의뢰인 리뷰`], [me, `${RUN} 프리랜서 리뷰`]] as const) {
+      await openContract(page, p.title);
+      await page.getByLabel("리뷰 내용").fill(text);
+      await page.getByRole("button", { name: "리뷰 남기기" }).click();
+      await expect(page.getByRole("button", { name: "리뷰 남기기" })).toHaveCount(0);
+    }
+
+    // 4 공개 프로필: 새 계정의 평균 별점과 받은 리뷰, 의뢰인이 받은 리뷰
+    await openContract(client, p.title);
+    const meProfile = await client.getByRole("link", { name: NEW.name }).first().getAttribute("href");
+    await client.goto(meProfile!);
+    await expect(client.getByText("평균 별점")).toBeVisible();
+    await expect(client.getByText("리뷰 1개")).toBeVisible();
+    await expect(client.getByText(`${RUN} 의뢰인 리뷰`)).toBeVisible();
+    await openContract(me, p.title);
+    const clientProfile = await me.getByRole("link", { name: CLIENT.name }).first().getAttribute("href");
+    await me.goto(clientProfile!);
+    await expect(me.getByText(`${RUN} 프리랜서 리뷰`)).toBeVisible();
+    console.log(`[G4 끝] ${p.title}`);
   });
 });
