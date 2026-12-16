@@ -14,7 +14,7 @@ const ACCOUNTS = {
   free2: { email: env("E2E_FREE2_EMAIL"), password: env("E2E_FREE2_PASSWORD"), name: "시험프리랜서2" },
 };
 type Who = keyof typeof ACCOUNTS;
-const RUN = `E2E-${new Date().toISOString().slice(5, 16).replace(/[-:T]/g, "")}`;
+const RUN = `E2E-${new Date().toISOString().slice(5, 19).replace(/[-:T]/g, "")}`;
 
 async function open(browser: Browser, who: Who): Promise<Page> {
   const ctx = await browser.newContext();

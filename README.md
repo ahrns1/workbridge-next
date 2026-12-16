@@ -87,9 +87,9 @@ docs/               ERD, 서버 인터페이스 명세서
 | 파일 | 시험 |
 |---|---|
 | `e2e/remaining.spec.ts` | 직접 거절, 모집 마감, 자동 거절(프리랜서 2명), 서명 전 계약 취소, 금액 거부 |
-| `e2e/concurrency.spec.ts` | 지원 두 건 동시 수락, 지원 등록과 수락 동시 실행(각 5회) |
+| `e2e/concurrency.spec.ts` | 지원 두 건 동시 수락(5회), 지원 등록과 수락 경쟁(0~40ms 무작위 지연 20회, 두 순서가 모두 나오는지 기록) |
 | `e2e/auth-settings.spec.ts` | 이메일 확인 필수 설정(같은 이메일 계정 자동 연결의 탈취 방어 전제) |
-| `e2e/session-refresh.spec.ts` | 접근 토큰 만료(1시간) 뒤 로그인 유지. 65분 걸려서 `E2E_LONG=1`일 때만 돕니다 |
+| `e2e/session-refresh.spec.ts` | 접근 토큰 만료(1시간) 뒤 서버 쪽 갱신으로 로그인 유지. 기다리는 동안 빈 페이지로 옮겨 브라우저 쪽 갱신을 막습니다. 약 1시간 걸려서 `E2E_LONG=1`일 때만 돕니다 |
 
 ```bash
 npx playwright install chromium   # 처음 한 번

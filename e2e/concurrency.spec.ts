@@ -14,7 +14,8 @@ if (existsSync(".env.local")) {
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 const ROUNDS = 5;
-const RUN = `E2E-${new Date().toISOString().slice(5, 16).replace(/[-:T]/g, "")}`;
+const ROUNDS_RACE = 20;
+const RUN = `E2E-${new Date().toISOString().slice(5, 19).replace(/[-:T]/g, "")}`;
 
 async function login(prefix: string): Promise<SupabaseClient> {
   const sb = createClient(URL_, KEY, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -34,10 +35,17 @@ async function newProject(client: SupabaseClient, label: string): Promise<string
   return data.id as string;
 }
 
+// 사용자 ID는 미리 받아 둔다. 경쟁 시험에서 인증 서버 왕복이 지원 요청만 늦추지 않게 한다.
+const ids = new Map<SupabaseClient, string>();
+async function userId(sb: SupabaseClient): Promise<string> {
+  if (!ids.has(sb)) ids.set(sb, (await sb.auth.getUser()).data.user!.id);
+  return ids.get(sb)!;
+}
+
 async function applyTo(free: SupabaseClient, projectId: string) {
-  const { data: u } = await free.auth.getUser();
+  const uid = await userId(free);
   return free.from("applications").insert({
-    project_id: projectId, freelancer_id: u.user!.id, cover_letter: "동시 실행 시험", proposed_amount: 1500000, proposed_days: 10,
+    project_id: projectId, freelancer_id: uid, cover_letter: "동시 실행 시험", proposed_amount: 1500000, proposed_days: 10,
   }).select("id").single();
 }
 
@@ -55,6 +63,7 @@ test.describe.serial("동시 실행", () => {
   let client: SupabaseClient, free1: SupabaseClient, free2: SupabaseClient;
   test.beforeAll(async () => {
     [client, free1, free2] = await Promise.all([login("E2E_CLIENT"), login("E2E_FREE1"), login("E2E_FREE2")]);
+    await Promise.all([userId(free1), userId(free2)]);
   });
 
   test(`U01 지원 두 건 동시 수락: ${ROUNDS}회 모두 수락 1건, 계약 1건`, async () => {
@@ -70,6 +79,7 @@ test.describe.serial("동시 실행", () => {
       const ok = results.filter((r) => !r.error && r.data === "accepted").length;
       const s = await state(client, pid);
       console.log(`U01 ${i}회: 응답 accepted=${ok}, 결과 ${JSON.stringify(s)}, 응답 ${JSON.stringify(results.map((r) => r.error?.code ?? r.data))}`);
+      expect(ok).toBe(1);
       expect(s.accepted).toBe(1);
       expect(s.contracts).toBe(1);
       expect(s.pending).toBe(0);
@@ -77,21 +87,29 @@ test.describe.serial("동시 실행", () => {
     }
   });
 
-  test(`U02 지원 등록과 수락 동시 실행: ${ROUNDS}회 모두 수락 1건, 대기 지원 0건`, async () => {
-    for (let i = 1; i <= ROUNDS; i++) {
+  test(`U02 지원 등록과 수락 경쟁: 0~40ms 무작위 지연 ${ROUNDS_RACE}회, 어느 순서든 수락 1건, 대기 지원 0건`, async () => {
+    const branch = { lateRejected: 0, lateInserted: 0 };
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    for (let i = 1; i <= ROUNDS_RACE; i++) {
       const pid = await newProject(client, `U02-${i}`);
       const a1 = await applyTo(free1, pid);
       expect(a1.error).toBeNull();
       const [late, decided] = await Promise.all([
-        applyTo(free2, pid),
-        client.rpc("decide_application", { p_application_id: a1.data!.id, p_accept: true }),
+        sleep(Math.random() * 40).then(() => applyTo(free2, pid)),
+        sleep(Math.random() * 40).then(() => client.rpc("decide_application", { p_application_id: a1.data!.id, p_accept: true })),
       ]);
       const s = await state(client, pid);
+      if (late.error) branch.lateRejected++; else branch.lateInserted++;
       console.log(`U02 ${i}회: 늦은 지원 ${late.error ? "거부 " + late.error.code : "등록됨"}, 수락 ${decided.error?.code ?? decided.data}, 결과 ${JSON.stringify(s)}`);
       expect(decided.error).toBeNull();
       expect(s.accepted).toBe(1);
       expect(s.contracts).toBe(1);
       expect(s.pending).toBe(0);
+      if (!late.error) {
+        const { data } = await client.from("applications").select("status").eq("id", late.data!.id).single();
+        expect(data?.status).toBe("auto_rejected");
+      }
     }
+    console.log(`U02 갈래: 수락이 먼저(늦은 지원 거부) ${branch.lateRejected}회, 지원이 먼저(등록 뒤 자동 거절) ${branch.lateInserted}회`);
   });
 });
