@@ -55,10 +55,14 @@ const OVERLAY = () => {
   }, true);
 };
 
+test.use({ viewport: null, launchOptions: { slowMo: 300, args: ["--window-size=1280,900"] } });
+
 test("제출용 시연 영상: 가입부터 리뷰까지", async ({ browser }) => {
   test.setTimeout(40 * 60_000);
   mkdirSync(OUT, { recursive: true });
-  const ctx = await browser.newContext({ recordVideo: { dir: `${OUT}/raw`, size: { width: 1280, height: 720 } } });
+  // 높이 720에서는 토스 결제창이 오른쪽 아래로 밀려 잘린다(2026-12-17 16:22 관찰). 191 시험에서 정상이던 1280x800을 쓴다.
+  // 크기 흉내(viewport)를 쓰면 토스 결제창 안쪽이 창 바깥 크기 기준으로 밀린다. 흉내를 끄고 실제 창 크기(--window-size)를 쓴다.
+  const ctx = await browser.newContext({ viewport: null, recordVideo: { dir: `${OUT}/raw`, size: { width: 1280, height: 800 } } });
   const t0 = Date.now();
   await ctx.addInitScript(OVERLAY);
   const p = await ctx.newPage();
@@ -142,6 +146,7 @@ test("제출용 시연 영상: 가입부터 리뷰까지", async ({ browser }) =
   // 등록 전 AI 추정은 의뢰인마다 하루 5회라, 등록 뒤 상세의 AI 단가 분석(프로젝트마다 하루 5회)을 보인다. 같은 분석 함수다.
   await p.goto(`/projects/${pid}/estimate`);
   await say("AI 단가 분석: 설명을 기능 단위로 나누고 기능별 단가와 근거를 붙입니다");
+  if (process.env.DEMO_SKIP_AI) { console.log("[리허설] AI 단계 건너뜀"); } else {
   await p.getByRole("button", { name: "AI로 단가 분석하기" }).click();
   await say("AI가 분석하고 있습니다(1~2분, 영상에서는 기다리는 시간을 줄였습니다)", 4000);
   const aiFrom = now();
@@ -153,6 +158,7 @@ test("제출용 시연 영상: 가입부터 리뷰까지", async ({ browser }) =
   await say("총액의 90~110% 범위로 프로젝트 예산을 바꿀 수 있습니다");
   await p.getByRole("button", { name: "이 범위로 예산 반영" }).click();
   await p.waitForURL(/updated=1/);
+  }
   await say("등록을 마쳤습니다", 1500);
   await logout();
 
@@ -217,10 +223,15 @@ test("제출용 시연 영상: 가입부터 리뷰까지", async ({ browser }) =
   await say("토스 테스트 결제창: 일반 카드로 결제합니다(테스트, 실제 돈이 나가지 않습니다)", 3000);
   // 리허설: 사람 없이 결제창까지만 확인하고 끝낸다(DEMO_REHEARSAL=1).
   if (process.env.DEMO_REHEARSAL) {
+    await say("", 0);
+    await p.waitForTimeout(3000);
+    await p.screenshot({ path: `${OUT}/rehearsal-toss.png` });
     await ctx.close();
     console.log(`[리허설 끝] 결제창까지 통과. 프로젝트 ${TITLE}, AI 대기 ${JSON.stringify(cuts)}`);
     return;
   }
+  // 결제창이 열린 동안 자막 막대가 결제창 아래를 가리지 않게 비운다.
+  await say("", 0);
   console.log(">>> 사람 차례: 열린 브라우저의 토스 결제창에서 일반 카드로 결제를 끝내 주세요. 최대 20분 기다립니다.");
   const payFrom = now();
   await expect(p.getByTestId("contract-status")).toHaveText("작업 중", { timeout: 20 * 60_000 });
@@ -261,9 +272,10 @@ test("제출용 시연 영상: 가입부터 리뷰까지", async ({ browser }) =
   await p.getByRole("button", { name: "리뷰 남기기" }).click();
   await expect(p.getByRole("button", { name: "리뷰 남기기" })).toHaveCount(0);
   await say("양쪽 리뷰가 모두 남았습니다", 2000);
-  const meProfile = await p.getByRole("link", { name: NEW.name }).first().getAttribute("href");
-  await p.goto(meProfile!);
-  await expect(p.getByText("평균 별점")).toBeVisible();
+  // 계약 화면에서 본인 이름은 링크가 아니다. 상대방(의뢰인) 이름 링크로 공개 프로필을 연다(2026-12-17 녹화 때 여기서 멈춤).
+  await p.getByRole("link", { name: "시험의뢰인" }).first().click();
+  await p.waitForURL(/\/users\//, { timeout: 30_000 });
+  await expect(p.getByText("평균 별점")).toBeVisible({ timeout: 30_000 });
   await say("공개 프로필: 받은 리뷰와 평균 별점이 보입니다", 3000);
 
   const video = p.video();
