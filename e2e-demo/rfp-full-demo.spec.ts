@@ -131,18 +131,28 @@ test("제출용 시연 영상: 가입부터 리뷰까지", async ({ browser }) =
   await say("2단계: 필요한 기술");
   await p.getByRole("checkbox", { name: "React", exact: true }).check();
   await p.getByRole("button", { name: "다음" }).click();
-  await say("3단계: 일정과 예산. AI가 설명과 기술을 보고 예산을 추정합니다");
+  await say("3단계: 일정, 예산, 모집 마감일");
   await p.getByLabel("예상 기간 (일, 필수)").fill("30");
-  await p.getByRole("button", { name: "AI로 예산 추정" }).click();
-  await say("AI가 분석하고 있습니다(1~2분, 영상에서는 기다리는 시간을 줄였습니다)", 4000);
-  const aiFrom = now();
-  await expect(p.getByText(/예산 칸에 \d+만 원 ~ \d+만 원을 넣었습니다/)).toBeVisible({ timeout: 200_000 });
-  cuts.push([aiFrom, now() - 1]);
-  await say("AI 추정 결과가 예산 칸에 들어갔습니다", 2500);
+  await p.getByLabel("최소 예산 (만 원, 필수)").fill("100");
+  await p.getByLabel("최대 예산 (만 원, 필수)").fill("200");
   await p.getByLabel("모집 마감일 (필수)").fill(kstDate(5));
   await p.getByRole("button", { name: "등록하기" }).click();
   await expect(p.getByText("프로젝트를 등록했습니다.")).toBeVisible();
   const pid = new URL(p.url()).pathname.split("/")[2];
+  // 등록 전 AI 추정은 의뢰인마다 하루 5회라, 등록 뒤 상세의 AI 단가 분석(프로젝트마다 하루 5회)을 보인다. 같은 분석 함수다.
+  await p.goto(`/projects/${pid}/estimate`);
+  await say("AI 단가 분석: 설명을 기능 단위로 나누고 기능별 단가와 근거를 붙입니다");
+  await p.getByRole("button", { name: "AI로 단가 분석하기" }).click();
+  await say("AI가 분석하고 있습니다(1~2분, 영상에서는 기다리는 시간을 줄였습니다)", 4000);
+  const aiFrom = now();
+  await expect(p.getByRole("heading", { name: "분석 리포트" })).toBeVisible({ timeout: 200_000 });
+  cuts.push([aiFrom, now() - 1]);
+  await say("분석 리포트: 기능별 단가, 근거, 총액", 2500);
+  await p.mouse.wheel(0, 500);
+  await p.waitForTimeout(1500);
+  await say("총액의 90~110% 범위로 프로젝트 예산을 바꿀 수 있습니다");
+  await p.getByRole("button", { name: "이 범위로 예산 반영" }).click();
+  await p.waitForURL(/updated=1/);
   await say("등록을 마쳤습니다", 1500);
   await logout();
 
