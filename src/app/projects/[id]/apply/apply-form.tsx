@@ -33,7 +33,7 @@ export function ApplyForm({ projectId }: { projectId: string }) {
         </div>
       </div>
       <p className="text-xs text-muted-foreground">제출한 지원서는 고치거나 다시 보낼 수 없습니다. 한 프로젝트에 한 번만 지원할 수 있습니다.</p>
-      <Button type="submit" disabled={pending}>{pending ? "보내는 중" : "지원서 제출"}</Button>
+      <Button type="submit" disabled={pending} aria-busy={pending}>{pending ? "보내는 중" : "지원서 제출"}</Button>
     </form>
   );
 }

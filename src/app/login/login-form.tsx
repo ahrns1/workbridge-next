@@ -44,7 +44,7 @@ export function LoginForm({ next, errorKey }: { next: string; errorKey: string |
 
   return (
     <div className="flex flex-col gap-6">
-      <Button type="button" variant="outline" size="lg" onClick={google} disabled={googlePending}>
+      <Button type="button" variant="outline" onClick={google} disabled={googlePending} aria-busy={googlePending}>
         {googlePending ? "Google로 이동 중" : "Google로 계속하기"}
       </Button>
       <div className="flex items-center gap-3 text-xs text-muted-foreground">
@@ -61,7 +61,7 @@ export function LoginForm({ next, errorKey }: { next: string; errorKey: string |
           <Input id="password" name="password" type="password" autoComplete="current-password" required />
         </div>
         {message && <p role="alert" className="text-sm text-destructive">{message}</p>}
-        <Button type="submit" size="lg" disabled={pending}>{pending ? "로그인 중" : "로그인"}</Button>
+        <Button type="submit" disabled={pending} aria-busy={pending}>{pending ? "로그인 중" : "로그인"}</Button>
       </form>
       <p className="text-sm text-muted-foreground">
         계정이 없으신가요? <Link className="text-primary underline-offset-4 hover:underline" href={`/signup?next=${encodeURIComponent(next)}`}>회원가입</Link>

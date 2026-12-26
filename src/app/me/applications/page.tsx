@@ -57,7 +57,7 @@ async function ApplicationList({ searchParams }: { searchParams: PageProps<"/me/
       {rows.length === 0 ? (
         <div className="flex flex-col gap-3 rounded-xl border border-dashed border-border p-6 text-sm">
           <p>아직 지원한 프로젝트가 없습니다.</p>
-          <Link className={buttonVariants({ variant: "outline", size: "sm" })} href="/projects?phase=open">모집 중인 프로젝트 보기</Link>
+          <Link className={buttonVariants({ variant: "outline" })} href="/projects?phase=open">모집 중인 프로젝트 보기</Link>
         </div>
       ) : (
         <ul className="flex flex-col gap-3">
@@ -76,7 +76,7 @@ async function ApplicationList({ searchParams }: { searchParams: PageProps<"/me/
                 {a.decided_at && ` · 처리일 ${formatDate(a.decided_at)}`}
               </p>
               {a.status === "accepted" && contractOf(a) && (
-                <Link href={`/contracts/${contractOf(a)}`} className={buttonVariants({ size: "sm" }) + " self-start"}>계약 진행하기</Link>
+                <Link href={`/contracts/${contractOf(a)}`} className={buttonVariants() + " self-start"}>계약 진행하기</Link>
               )}
               <details className="text-sm">
                 <summary className="cursor-pointer text-muted-foreground">자기소개 보기</summary>

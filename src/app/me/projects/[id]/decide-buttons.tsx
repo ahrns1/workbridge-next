@@ -12,7 +12,7 @@ export function DecideButtons({ projectId, applicationId, name }: { projectId: s
         <input type="hidden" name="project_id" value={projectId} />
         <input type="hidden" name="application_id" value={applicationId} />
         <input type="hidden" name="decision" value="accept" />
-        <Button type="submit" size="sm">수락</Button>
+        <Button type="submit">수락</Button>
       </form>
       <form action={decideApplication} onSubmit={(e) => {
         if (!window.confirm(`${name} 님의 지원을 거절할까요? 되돌릴 수 없습니다.`)) e.preventDefault();
@@ -20,7 +20,7 @@ export function DecideButtons({ projectId, applicationId, name }: { projectId: s
         <input type="hidden" name="project_id" value={projectId} />
         <input type="hidden" name="application_id" value={applicationId} />
         <input type="hidden" name="decision" value="reject" />
-        <Button type="submit" size="sm" variant="outline">거절</Button>
+        <Button type="submit" variant="outline">거절</Button>
       </form>
     </div>
   );
@@ -35,7 +35,7 @@ export function CloseRecruitmentButton({ projectId, pending }: { projectId: stri
       if (!window.confirm(msg)) e.preventDefault();
     }}>
       <input type="hidden" name="project_id" value={projectId} />
-      <Button type="submit" size="sm" variant="destructive">모집 마감</Button>
+      <Button type="submit" variant="destructive">모집 마감</Button>
     </form>
   );
 }

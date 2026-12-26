@@ -53,7 +53,7 @@ export function PortfolioField({ userId, initialUrls }: { userId: string; initia
 
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-sm font-medium">포트폴리오 이미지 ({urls.length}/{PORTFOLIO_MAX})</legend>
+      <legend className="mb-2 text-base font-semibold">포트폴리오 이미지 ({urls.length}/{PORTFOLIO_MAX})</legend>
       {urls.length > 0 && (
         <ul className="grid grid-cols-3 gap-2" aria-label="올린 포트폴리오 이미지">
           {urls.map((u, i) => (

@@ -27,8 +27,8 @@ export default function Home() {
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-10">
       <form action="/projects" method="get" role="search" className="flex gap-2">
         <label htmlFor="home-q" className="sr-only">프로젝트 검색</label>
-        <Input id="home-q" name="q" placeholder="찾는 일 (예: 로고, 랜딩 페이지)" maxLength={50} className="h-11" />
-        <Button type="submit" className="h-11">검색</Button>
+        <Input id="home-q" name="q" placeholder="찾는 일 (예: 로고, 랜딩 페이지)" maxLength={50} />
+        <Button type="submit">검색</Button>
       </form>
       <nav aria-label="카테고리" className="flex flex-wrap gap-2">
         {CATEGORIES.map((c) => (

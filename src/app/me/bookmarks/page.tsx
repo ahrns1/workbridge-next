@@ -29,7 +29,7 @@ async function BookmarkList() {
       {rows.length === 0 ? (
         <div className="flex flex-col gap-3 rounded-xl border border-dashed border-border p-6 text-sm">
           <p>저장한 프로젝트가 없습니다. 프로젝트 상세에서 북마크 버튼을 누르면 여기에 모입니다.</p>
-          <Link className={buttonVariants({ variant: "outline", size: "sm" })} href="/projects">프로젝트 찾기</Link>
+          <Link className={buttonVariants({ variant: "outline" })} href="/projects">프로젝트 찾기</Link>
         </div>
       ) : (
         <ul className="flex flex-col gap-3">{rows.map((p) => <ProjectCard key={p.id} p={p} />)}</ul>

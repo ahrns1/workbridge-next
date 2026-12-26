@@ -76,7 +76,7 @@ async function Manage({ params, searchParams }: {
           <div className="pt-1"><CloseRecruitmentButton projectId={p.id} pending={pendingCount} /></div>
         )}
         {contractRow && (
-          <Link href={`/contracts/${contractRow.id}`} className={buttonVariants({ size: "sm" }) + " self-start"}>계약 진행하기</Link>
+          <Link href={`/contracts/${contractRow.id}`} className={buttonVariants() + " self-start"}>계약 진행하기</Link>
         )}
       </section>
 

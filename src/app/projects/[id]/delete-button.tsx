@@ -9,7 +9,7 @@ export function DeleteProjectButton({ id }: { id: string }) {
       if (!window.confirm("이 프로젝트를 삭제할까요? 목록과 검색에서 사라집니다.")) e.preventDefault();
     }}>
       <input type="hidden" name="id" value={id} />
-      <Button type="submit" variant="destructive" size="sm">삭제</Button>
+      <Button type="submit" variant="destructive">삭제</Button>
     </form>
   );
 }

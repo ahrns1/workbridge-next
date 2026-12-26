@@ -32,7 +32,7 @@ async function MyProjectList({ searchParams }: { searchParams: PageProps<"/me/pr
       {error && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">프로젝트를 불러오지 못했습니다.</p>}
       <div className="flex items-center justify-between gap-3">
         <p aria-live="polite" className="text-sm text-muted-foreground">프로젝트 {rows.length}개</p>
-        <Link className={buttonVariants({ size: "sm" })} href="/projects/new">프로젝트 등록</Link>
+        <Link className={buttonVariants()} href="/projects/new">프로젝트 등록</Link>
       </div>
       {rows.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border p-6 text-sm">아직 등록한 프로젝트가 없습니다.</p>

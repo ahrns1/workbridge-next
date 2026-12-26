@@ -13,9 +13,9 @@ async function HeaderMenu() {
   const user = await getUser();
   if (!user) {
     return (
-      <nav className="flex items-center gap-3" aria-label="계정">
-        <Link className={buttonVariants({ variant: "ghost", size: "sm" })} href="/login">로그인</Link>
-        <Link className={buttonVariants({ size: "sm" })} href="/signup">회원가입</Link>
+      <nav className="flex items-center gap-3 max-[359px]:gap-1" aria-label="계정">
+        <Link className={buttonVariants({ variant: "ghost", size: "sm", className: "max-[359px]:px-1.5 lg:px-5" })} href="/login">로그인</Link>
+        <Link className={buttonVariants({ size: "sm", className: "max-[359px]:px-1.5 lg:px-5" })} href="/signup">회원가입</Link>
       </nav>
     );
   }
@@ -63,7 +63,7 @@ export function SiteHeader() {
           <Link href="/" className="shrink-0 whitespace-nowrap font-bold">워크브릿지</Link>
           <Link className={link} href="/projects">프로젝트 찾기</Link>
         </div>
-        <Suspense fallback={<span className="h-8 w-24" aria-hidden />}>
+        <Suspense fallback={<span className="h-12 w-24" aria-hidden />}>
           <HeaderMenu />
         </Suspense>
       </div>

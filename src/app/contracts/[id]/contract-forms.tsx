@@ -26,7 +26,7 @@ export function ProposeForm({ contractId, amountManwon, days, again }: { contrac
         </div>
       </div>
       {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
-      <Button type="submit" disabled={pending}>{again ? "금액 다시 제시" : "이 금액으로 제시"}</Button>
+      <Button type="submit" disabled={pending} aria-busy={pending}>{again ? "금액 다시 제시" : "이 금액으로 제시"}</Button>
     </form>
   );
 }
@@ -53,7 +53,7 @@ export function ReviewForm({ contractId, tags, targetName }: { contractId: strin
     <form onSubmit={submitKeepingInputs(action)} className="flex flex-col gap-4">
       <input type="hidden" name="contract_id" value={contractId} />
       <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-medium">{targetName} 님은 어땠나요? 별점</legend>
+        <legend className="text-base font-semibold">{targetName} 님은 어땠나요? 별점</legend>
         <div className="flex gap-2">
           {[1, 2, 3, 4, 5].map((n) => (
             <label key={n} className="flex cursor-pointer items-center gap-1 rounded-md border border-border px-3 py-1.5 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/10">
@@ -64,7 +64,7 @@ export function ReviewForm({ contractId, tags, targetName }: { contractId: strin
         </div>
       </fieldset>
       <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-medium">태그(최대 5개)</legend>
+        <legend className="text-base font-semibold">태그(최대 5개)</legend>
         <div className="flex flex-wrap gap-2">
           {tags.map((t) => (
             <label key={t} className="flex cursor-pointer items-center gap-1 rounded-full border border-border px-3 py-1 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/10">
@@ -80,7 +80,7 @@ export function ReviewForm({ contractId, tags, targetName }: { contractId: strin
       </div>
       <p className="text-xs text-muted-foreground">리뷰는 한 번만 남길 수 있고, 남긴 뒤에는 고칠 수 없습니다. 상대의 공개 프로필에 보입니다.</p>
       {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
-      <Button type="submit" disabled={pending}>리뷰 남기기</Button>
+      <Button type="submit" disabled={pending} aria-busy={pending}>리뷰 남기기</Button>
     </form>
   );
 }

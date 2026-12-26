@@ -25,7 +25,7 @@ export function SignupForm({ next }: { next: string }) {
           <Input id="password" name="password" type="password" minLength={8} autoComplete="new-password" required />
         </div>
         {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
-        <Button type="submit" size="lg" disabled={pending}>{pending ? "가입 중" : "가입하기"}</Button>
+        <Button type="submit" disabled={pending} aria-busy={pending}>{pending ? "가입 중" : "가입하기"}</Button>
       </form>
       <p className="text-sm text-muted-foreground">
         이미 계정이 있으신가요? <Link className="text-primary underline-offset-4 hover:underline" href={`/login?next=${encodeURIComponent(next)}`}>로그인</Link>

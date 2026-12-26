@@ -63,7 +63,7 @@ async function NotificationList({ searchParams }: { searchParams: PageProps<"/no
         <p aria-live="polite" className="text-sm text-muted-foreground">읽지 않음 {unread}개 · 최근 {rows.length}개</p>
         {unread > 0 && (
           <form action={markAllNotificationsRead}>
-            <Button type="submit" variant="outline" size="sm">모두 읽음</Button>
+            <Button type="submit" variant="outline">모두 읽음</Button>
           </form>
         )}
       </div>

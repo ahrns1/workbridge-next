@@ -60,7 +60,7 @@ async function ApplyArea({ p, userId }: { p: ProjectRow; userId: string | null }
     return (
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-4 text-sm">
         <span>지원 상태: <strong>{APPLICATION_STATUS_LABEL[mine.status]}</strong></span>
-        <Link href={`/me/applications#application-${mine.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>내 지원서 보기</Link>
+        <Link href={`/me/applications#application-${mine.id}`} className={buttonVariants({ variant: "outline" })}>내 지원서 보기</Link>
       </div>
     );
   }
@@ -68,12 +68,12 @@ async function ApplyArea({ p, userId }: { p: ProjectRow; userId: string | null }
     return <p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">모집 시작일({formatDate(p.recruit_start_at)})부터 지원할 수 있습니다.</p>;
   }
   if (p.phase !== "open") return null;
-  return <Link href={`/projects/${p.id}/apply`} className={buttonVariants({ size: "lg" })}>지원하기</Link>;
+  return <Link href={`/projects/${p.id}/apply`} className={buttonVariants()}>지원하기</Link>;
 }
 
 // 북마크 토글(RFP 3.4.1). 비로그인은 로그인 뒤 이 상세로 돌아온다.
 async function BookmarkToggle({ projectId, userId }: { projectId: string; userId: string | null }) {
-  const cls = buttonVariants({ variant: "outline", size: "sm" });
+  const cls = buttonVariants({ variant: "outline" });
   if (!userId) {
     return <Link href={`/login?next=${encodeURIComponent(`/projects/${projectId}`)}`} className={cls}>북마크</Link>;
   }
@@ -146,9 +146,9 @@ async function Detail({ params, searchParams }: {
         {!isOwner && <ApplyArea p={p} userId={user?.id ?? null} />}
         {isOwner && (
           <div className="flex flex-wrap gap-2">
-            <Link href={`/me/projects/${p.id}`} className={buttonVariants({ size: "sm" })}>지원자 관리</Link>
-            {editable && <Link href={`/projects/${p.id}/edit`} className={buttonVariants({ variant: "outline", size: "sm" })}>수정</Link>}
-            <Link href={`/projects/${p.id}/estimate`} className={buttonVariants({ variant: "outline", size: "sm" })}>AI 단가 분석</Link>
+            <Link href={`/me/projects/${p.id}`} className={buttonVariants()}>지원자 관리</Link>
+            {editable && <Link href={`/projects/${p.id}/edit`} className={buttonVariants({ variant: "outline" })}>수정</Link>}
+            <Link href={`/projects/${p.id}/estimate`} className={buttonVariants({ variant: "outline" })}>AI 단가 분석</Link>
             {editable && <DeleteProjectButton id={p.id} />}
           </div>
         )}

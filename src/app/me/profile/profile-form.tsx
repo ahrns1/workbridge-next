@@ -45,7 +45,7 @@ export function ProfileForm({ profile, email, next }: { profile: Profile; email:
         <>
           <Field id="company_name" label="회사명"><Input id="company_name" name="company_name" defaultValue={profile.company_name ?? ""} maxLength={100} /></Field>
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 text-sm font-medium">사업 분야 (필수)</legend>
+            <legend className="mb-2 text-base font-semibold">사업 분야 (필수)</legend>
             <div className="flex flex-wrap gap-2">
               {BUSINESS_FIELDS.map((f) => (
                 <label key={f} className={chip}>
@@ -63,7 +63,7 @@ export function ProfileForm({ profile, email, next }: { profile: Profile; email:
       ) : (
         <>
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 text-sm font-medium">활동 분야 (필수, 여러 개)</legend>
+            <legend className="mb-2 text-base font-semibold">활동 분야 (필수, 여러 개)</legend>
             <div className="flex flex-wrap gap-2">
               {CATEGORIES.map((c) => (
                 <label key={c} className={chip}>
@@ -74,7 +74,7 @@ export function ProfileForm({ profile, email, next }: { profile: Profile; email:
             </div>
           </fieldset>
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 text-sm font-medium">기술 스택 (필수, 여러 개)</legend>
+            <legend className="mb-2 text-base font-semibold">기술 스택 (필수, 여러 개)</legend>
             <div className="flex flex-wrap gap-2">
               {SKILL_OPTIONS.map((s) => (
                 <label key={s} className={chip}>
@@ -95,7 +95,7 @@ export function ProfileForm({ profile, email, next }: { profile: Profile; email:
       )}
 
       {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
-      <Button type="submit" size="lg" disabled={pending}>{pending ? "저장 중" : next ? "저장하고 계속하기" : "저장"}</Button>
+      <Button type="submit" disabled={pending} aria-busy={pending}>{pending ? "저장 중" : next ? "저장하고 계속하기" : "저장"}</Button>
     </form>
   );
 }

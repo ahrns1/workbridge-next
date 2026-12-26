@@ -6,13 +6,24 @@ import { CATEGORIES, SKILL_OPTIONS } from "@/lib/options";
 import { PAGE_SIZE, PHASE_LABEL, SORTS, parseProjectQuery, queryToSearch, type ProjectQuery, type SortKey } from "@/lib/projects";
 import { searchProjects } from "@/lib/project-query";
 import { ProjectCard } from "@/components/project-card";
+import { ChevronDown } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export const metadata = { title: "프로젝트 찾기 | 워크브릿지" };
 
-const select = "h-9 rounded-lg border border-input bg-transparent px-2 text-sm";
+const select = "h-12 w-full appearance-none rounded-lg border border-input bg-background pr-12 pl-4 text-base leading-6 focus-visible:outline-3 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+// 선택칸: 원본처럼 오른쪽 여백 48 안에 화살표를 둔다.
+function Select({ children, ...props }: React.ComponentProps<"select">) {
+  return (
+    <div className="relative">
+      <select className={select} {...props}>{children}</select>
+      <ChevronDown aria-hidden className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-muted-foreground" />
+    </div>
+  );
+}
 
 function Filters({ q }: { q: ProjectQuery }) {
   const active = [q.category, q.skills.length, q.budgetMin, q.budgetMax, q.deadline, q.phase].filter((v) => v !== "" && v !== null && v !== 0).length;
@@ -29,20 +40,20 @@ function Filters({ q }: { q: ProjectQuery }) {
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-2">
             <Label htmlFor="category">카테고리</Label>
-            <select id="category" name="category" defaultValue={q.category} className={select}>
+            <Select id="category" name="category" defaultValue={q.category}>
               <option value="">전체</option>
               {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
+            </Select>
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="phase">모집 상태</Label>
-            <select id="phase" name="phase" defaultValue={q.phase} className={select}>
+            <Select id="phase" name="phase" defaultValue={q.phase}>
               <option value="">전체</option>
               {(["open", "upcoming", "closed"] as const).map((p) => <option key={p} value={p}>{PHASE_LABEL[p]}</option>)}
-            </select>
+            </Select>
           </div>
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 text-sm font-medium">예산 범위 (만 원)</legend>
+            <legend className="mb-2 text-base font-semibold">예산 범위 (만 원)</legend>
             <div className="flex items-center gap-2">
               <Input name="budget_min" type="number" min={0} step={1} defaultValue={q.budgetMin ?? ""} aria-label="예산 최소 (만 원)" placeholder="최소" />
               <span aria-hidden>~</span>
@@ -54,7 +65,7 @@ function Filters({ q }: { q: ProjectQuery }) {
             <Input id="deadline" name="deadline" type="date" defaultValue={q.deadline} />
           </div>
           <fieldset className="flex flex-col gap-2 sm:col-span-2">
-            <legend className="mb-2 text-sm font-medium">기술 스택 (하나라도 맞으면 보입니다)</legend>
+            <legend className="mb-2 text-base font-semibold">기술 스택 (하나라도 맞으면 보입니다)</legend>
             <div className="flex flex-wrap gap-2">
               {SKILL_OPTIONS.map((s) => (
                 <label key={s} className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-xs has-[:checked]:border-primary has-[:checked]:bg-primary/10">
@@ -66,8 +77,8 @@ function Filters({ q }: { q: ProjectQuery }) {
           </fieldset>
         </div>
         <div className="mt-4 flex gap-2">
-          <Button type="submit" size="sm">필터 적용</Button>
-          <Link href="/projects" className={buttonVariants({ variant: "ghost", size: "sm" })}>모두 지우기</Link>
+          <Button type="submit">필터 적용</Button>
+          <Link href="/projects" className={buttonVariants({ variant: "ghost" })}>모두 지우기</Link>
         </div>
       </details>
     </form>
@@ -126,7 +137,7 @@ export default function ProjectsPage(props: PageProps<"/projects">) {
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 px-6 py-10">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">프로젝트 찾기</h1>
-        <Link href="/projects/new" className={buttonVariants({ size: "sm" })}>프로젝트 등록</Link>
+        <Link href="/projects/new" className={buttonVariants()}>프로젝트 등록</Link>
       </div>
       <Suspense fallback={<p className="text-sm text-muted-foreground">불러오는 중</p>}>
         <Results searchParams={props.searchParams} />

@@ -89,7 +89,7 @@ export function ProjectForm({ mode, initial, today, scheduleLocked }: {
           <Input id="title" name="title" defaultValue={initial.title} maxLength={100} required />
         </Field>
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-sm font-medium">카테고리 (필수)</legend>
+          <legend className="mb-2 text-base font-semibold">카테고리 (필수)</legend>
           <div className="flex flex-wrap gap-2">
             {CATEGORIES.map((c) => (
               <label key={c} className={chip}>
@@ -106,7 +106,7 @@ export function ProjectForm({ mode, initial, today, scheduleLocked }: {
 
       <section data-step="2" hidden={step !== 2} className="flex flex-col gap-5">
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-sm font-medium">필요한 기술 (하나 이상)</legend>
+          <legend className="mb-2 text-base font-semibold">필요한 기술 (하나 이상)</legend>
           <div className="flex flex-wrap gap-2">
             {SKILL_OPTIONS.map((s) => (
               <label key={s} className={chip}>
@@ -159,7 +159,7 @@ export function ProjectForm({ mode, initial, today, scheduleLocked }: {
         {step < 3 ? (
           <Button key="next" type="button" onClick={goNext}>다음</Button>
         ) : (
-          <Button key="submit" type="submit" disabled={pending}>{pending ? "저장 중" : mode === "create" ? "등록하기" : "저장하기"}</Button>
+          <Button key="submit" type="submit" disabled={pending} aria-busy={pending}>{pending ? "저장 중" : mode === "create" ? "등록하기" : "저장하기"}</Button>
         )}
       </div>
     </form>
@@ -199,7 +199,7 @@ function AiBudgetHelper({ formRef }: { formRef: React.RefObject<HTMLFormElement 
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
       <p className="text-sm">예산을 정하기 어렵다면 AI 단가 분석으로 기능별 단가를 받아 예산 칸을 채울 수 있습니다. 1~2단계 내용과 예상 기간으로 분석합니다.</p>
-      <Button type="button" variant="outline" onClick={run} disabled={pending} className="self-start">
+      <Button type="button" variant="outline" onClick={run} disabled={pending} aria-busy={pending} className="self-start">
         {pending ? "분석 중(최대 3분)" : "AI로 예산 추정"}
       </Button>
       {res?.error && <p role="alert" className="text-sm text-destructive">{res.error}</p>}

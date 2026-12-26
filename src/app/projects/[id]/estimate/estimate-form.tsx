@@ -10,7 +10,7 @@ export function EstimateForm({ projectId, again }: { projectId: string; again: b
   return (
     <form action={action} className="flex flex-col gap-2">
       <input type="hidden" name="project_id" value={projectId} />
-      <Button type="submit" disabled={pending} className="self-start">
+      <Button type="submit" disabled={pending} aria-busy={pending} className="self-start">
         {pending ? "분석 중(최대 3분)" : again ? "다시 분석하기" : "AI로 단가 분석하기"}
       </Button>
       {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
