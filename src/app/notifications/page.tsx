@@ -68,7 +68,7 @@ async function NotificationList({ searchParams }: { searchParams: PageProps<"/no
         )}
       </div>
       {rows.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border p-6 text-sm">아직 받은 알림이 없습니다.</p>
+        <p className="panel border-dashed text-sm">아직 받은 알림이 없습니다.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {rows.map((n) => (
@@ -76,7 +76,7 @@ async function NotificationList({ searchParams }: { searchParams: PageProps<"/no
               <form action={openNotification}>
                 <input type="hidden" name="id" value={n.id} />
                 <button type="submit" data-unread={n.read_at ? undefined : "1"}
-                  className="flex w-full items-start gap-3 rounded-xl border border-border p-4 text-left text-sm transition-colors hover:border-primary/50 data-[unread]:border-primary/40 data-[unread]:bg-primary/5">
+                  className="flex w-full items-start gap-3 panel text-left text-sm transition-colors hover:border-primary/50 data-[unread]:border-primary/40 data-[unread]:bg-primary/5">
                   <span aria-hidden className={`mt-1.5 size-2 shrink-0 rounded-full ${n.read_at ? "bg-transparent" : "bg-destructive"}`} />
                   <span className="flex flex-1 flex-col gap-1">
                     <span className={n.read_at ? "" : "font-semibold"}>
@@ -97,8 +97,8 @@ async function NotificationList({ searchParams }: { searchParams: PageProps<"/no
 
 export default function NotificationsPage(props: PageProps<"/notifications">) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-10">
-      <h1 className="text-2xl font-bold">알림</h1>
+    <main className="page">
+      <h1 className="t-h1">알림</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">불러오는 중</p>}>
         <NotificationList searchParams={props.searchParams} />
       </Suspense>

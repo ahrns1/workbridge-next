@@ -77,7 +77,7 @@ export function PortfolioField({ userId, initialUrls }: { userId: string; initia
       )}
       {busy && <p className="text-sm text-muted-foreground">올리는 중</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <p className="text-xs text-muted-foreground">작업 화면이나 결과물 이미지를 올립니다. 장당 5MB 이하. 아래 저장 버튼을 눌러야 프로필에 반영됩니다.</p>
+      <p className="help">작업 화면이나 결과물 이미지를 올립니다. 장당 5MB 이하. 아래 저장 버튼을 눌러야 프로필에 반영됩니다.</p>
     </fieldset>
   );
 }

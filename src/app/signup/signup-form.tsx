@@ -11,7 +11,7 @@ export function SignupForm({ next }: { next: string }) {
   if (state.notice) return <p role="status" className="text-sm">{state.notice}</p>;
   return (
     <div className="flex flex-col gap-6">
-      <form action={action} className="flex flex-col gap-4">
+      <form action={action} className="panel flex flex-col gap-6">
         <div className="flex flex-col gap-2">
           <Label htmlFor="name">이름</Label>
           <Input id="name" name="name" maxLength={50} autoComplete="name" required />

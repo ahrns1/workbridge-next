@@ -27,8 +27,8 @@ async function ProfileBody({ searchParams }: { searchParams: PageProps<"/me/prof
 
 export default function MyProfilePage(props: PageProps<"/me/profile">) {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-6 py-12">
-      <h1 className="text-2xl font-bold">내 프로필</h1>
+    <main className="page">
+      <h1 className="t-h1">내 프로필</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">불러오는 중</p>}>
         <ProfileBody searchParams={props.searchParams} />
       </Suspense>

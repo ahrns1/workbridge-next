@@ -42,7 +42,7 @@ async function EstimateView({ params, searchParams }: {
   return (
     <>
       {sp.error === "locked" && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">지원자가 있거나 계약이 시작되어 예산을 바꿀 수 없습니다.</p>}
-      <section className="flex flex-col gap-2 rounded-xl border border-border p-4 text-sm">
+      <section className="flex flex-col gap-2 panel text-sm">
         <Link href={`/projects/${p.id}`} className="font-semibold hover:underline">{p.title}</Link>
         <p className="text-muted-foreground">현재 예산 {formatBudget(p.budget_min, p.budget_max)} · 예상 기간 {p.duration_days}일</p>
         <p className="text-muted-foreground">프로젝트 설명을 AI가 단위 기능으로 나누고 기능별 단가와 근거를 붙입니다. 결과는 참고용이며 실제 금액은 프리랜서와 합의해 정합니다.</p>
@@ -52,7 +52,7 @@ async function EstimateView({ params, searchParams }: {
       {est ? (
         <section className="flex flex-col gap-4" aria-labelledby="report">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id="report" className="text-lg font-semibold">분석 리포트</h2>
+            <h2 id="report" className="t-h3">분석 리포트</h2>
             <span className="text-xs text-muted-foreground">{formatDateTime(est.created_at)} · {est.model}</span>
           </div>
           <p className="text-sm leading-relaxed">{est.summary}</p>
@@ -86,7 +86,7 @@ async function EstimateView({ params, searchParams }: {
             </table>
           </div>
           {range && (
-            <div className="flex flex-col gap-2 rounded-xl border border-border p-4 text-sm">
+            <div className="flex flex-col gap-2 panel text-sm">
               <p>예산 반영: 총액의 90%~110%인 <strong>{range.min.toLocaleString("ko-KR")}만 원 ~ {range.max.toLocaleString("ko-KR")}만 원</strong>으로 프로젝트 예산을 바꿉니다.</p>
               {canApply ? (
                 <ConfirmButton action={applyEstimateBudget} fields={{ project_id: p.id, estimate_id: est.id }} label="이 범위로 예산 반영"
@@ -98,7 +98,7 @@ async function EstimateView({ params, searchParams }: {
           )}
         </section>
       ) : (
-        <p className="rounded-xl border border-dashed border-border p-6 text-sm">아직 분석한 결과가 없습니다.</p>
+        <p className="panel border-dashed text-sm">아직 분석한 결과가 없습니다.</p>
       )}
     </>
   );
@@ -106,8 +106,8 @@ async function EstimateView({ params, searchParams }: {
 
 export default function EstimatePage(props: PageProps<"/projects/[id]/estimate">) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-10">
-      <h1 className="text-2xl font-bold">AI 단가 분석</h1>
+    <main className="page">
+      <h1 className="t-h1">AI 단가 분석</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">불러오는 중</p>}>
         <EstimateView params={props.params} searchParams={props.searchParams} />
       </Suspense>

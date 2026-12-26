@@ -50,7 +50,7 @@ export function LoginForm({ next, errorKey }: { next: string; errorKey: string |
       <div className="flex items-center gap-3 text-xs text-muted-foreground">
         <span className="h-px flex-1 bg-border" />또는 이메일로<span className="h-px flex-1 bg-border" />
       </div>
-      <form action={action} className="flex flex-col gap-4">
+      <form action={action} className="panel flex flex-col gap-6">
         <input type="hidden" name="next" value={next} />
         <div className="flex flex-col gap-2">
           <Label htmlFor="email">이메일</Label>

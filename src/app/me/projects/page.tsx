@@ -35,18 +35,18 @@ async function MyProjectList({ searchParams }: { searchParams: PageProps<"/me/pr
         <Link className={buttonVariants()} href="/projects/new">프로젝트 등록</Link>
       </div>
       {rows.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border p-6 text-sm">아직 등록한 프로젝트가 없습니다.</p>
+        <p className="panel border-dashed text-sm">아직 등록한 프로젝트가 없습니다.</p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="cards">
           {rows.map((p) => (
-            <li key={p.id} className="rounded-xl border border-border p-4 transition-colors hover:border-primary/50">
+            <li key={p.id} className="panel transition-colors hover:border-primary/50">
               <Link href={`/me/projects/${p.id}`} className="flex flex-col gap-2">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                   <PhaseBadge phase={p.phase} />
                   {DEAL_LABEL[p.status] && <span className="rounded-md border border-border px-2 py-0.5">거래 단계: {DEAL_LABEL[p.status]}</span>}
                   <span>지원자 {p.applicant_count ?? 0}명</span>
                 </div>
-                <h2 className="font-semibold">{p.title}</h2>
+                <h2 className="t-h3">{p.title}</h2>
                 <p className="text-sm text-muted-foreground">예산 {formatBudget(p.budget_min, p.budget_max)} · 마감 {formatDate(p.recruit_end_at)}</p>
               </Link>
             </li>
@@ -59,8 +59,8 @@ async function MyProjectList({ searchParams }: { searchParams: PageProps<"/me/pr
 
 export default function MyProjectsPage(props: PageProps<"/me/projects">) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-10">
-      <h1 className="text-2xl font-bold">내 프로젝트</h1>
+    <main className="page">
+      <h1 className="t-h1">내 프로젝트</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">불러오는 중</p>}>
         <MyProjectList searchParams={props.searchParams} />
       </Suspense>

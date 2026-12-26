@@ -65,12 +65,12 @@ async function Manage({ params, searchParams }: {
     <>
       {done && <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">{done}</p>}
       {err && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{err}</p>}
-      <section aria-labelledby="proj" className="flex flex-col gap-2 rounded-xl border border-border p-4">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <section aria-labelledby="proj" className="flex flex-col gap-2 panel">
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <PhaseBadge phase={p.phase} />
           {DEAL_LABEL[p.status] && <span className="rounded-md border border-border px-2 py-0.5">거래 단계: {DEAL_LABEL[p.status]}</span>}
         </div>
-        <h2 id="proj" className="text-lg font-semibold"><Link href={`/projects/${p.id}`} className="hover:underline">{p.title}</Link></h2>
+        <h2 id="proj" className="t-h3"><Link href={`/projects/${p.id}`} className="hover:underline">{p.title}</Link></h2>
         <p className="text-sm text-muted-foreground">예산 {formatBudget(p.budget_min, p.budget_max)} · 모집 {formatDate(p.recruit_start_at)} ~ {formatDate(p.recruit_end_at)}</p>
         {p.status === "recruiting" && (
           <div className="pt-1"><CloseRecruitmentButton projectId={p.id} pending={pendingCount} /></div>
@@ -81,7 +81,7 @@ async function Manage({ params, searchParams }: {
       </section>
 
       <section aria-labelledby="apps" className="flex flex-col gap-3">
-        <h2 id="apps" className="text-lg font-semibold">지원자</h2>
+        <h2 id="apps" className="t-h3">지원자</h2>
         <p aria-live="polite" className="text-sm text-muted-foreground">지원 {apps.length}건 · 대기 {pendingCount}건</p>
         {p.status === "recruiting" && (
           <p className="text-sm text-muted-foreground">수락과 거절은 모집 마감일({formatDate(p.recruit_end_at)}) 전까지 할 수 있습니다. 마감일이 지나면 대기 중인 지원은 자동으로 거절됩니다.</p>
@@ -91,16 +91,16 @@ async function Manage({ params, searchParams }: {
           <p className="rounded-lg border border-border p-3 text-sm text-muted-foreground">모집 기간이 아니라 지금은 수락하거나 거절할 수 없습니다.</p>
         )}
         {apps.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-border p-6 text-sm">아직 지원자가 없습니다.</p>
+          <p className="panel border-dashed text-sm">아직 지원자가 없습니다.</p>
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul className="cards">
             {apps.map((a) => {
               const name = a.freelancer?.name || "이름 없음";
               return (
-                <li key={a.id} className="flex flex-col gap-3 rounded-xl border border-border p-4">
+                <li key={a.id} className="flex flex-col gap-3 panel">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     {a.freelancer ? <Link href={`/users/${a.freelancer.id}`} className="font-semibold hover:underline">{name}</Link> : <span className="font-semibold">{name}</span>}
-                    <span className="rounded-md border border-border px-2 py-0.5 text-xs" data-testid="application-status">{APPLICATION_STATUS_LABEL[a.status]}</span>
+                    <span className="inline-flex min-h-6 items-center rounded-[4px] border border-border px-2 text-[13px] leading-[19px] font-semibold" data-testid="application-status">{APPLICATION_STATUS_LABEL[a.status]}</span>
                   </div>
                   <p className="text-sm text-muted-foreground">
                     예상 단가 {formatManwon(a.proposed_amount)} · 예상 기간 {a.proposed_days}일 · 지원일 {formatDate(a.created_at)}
@@ -108,7 +108,7 @@ async function Manage({ params, searchParams }: {
                   </p>
                   {!!a.freelancer?.skills.length && (
                     <ul className="flex flex-wrap gap-1" aria-label="보유 기술">
-                      {a.freelancer.skills.map((s) => <li key={s} className="rounded-md bg-muted px-2 py-0.5 text-xs">{s}</li>)}
+                      {a.freelancer.skills.map((s) => <li key={s} className="tag">{s}</li>)}
                     </ul>
                   )}
                   <details className="text-sm" open={a.status === "pending"}>
@@ -143,9 +143,9 @@ async function Manage({ params, searchParams }: {
 
 export default function ManageApplicantsPage(props: PageProps<"/me/projects/[id]">) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-10">
+    <main className="page">
       <Link href="/me/projects" className="text-sm text-muted-foreground hover:text-foreground">← 내 프로젝트</Link>
-      <h1 className="text-2xl font-bold">지원자 관리</h1>
+      <h1 className="t-h1">지원자 관리</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">불러오는 중</p>}>
         <Manage params={props.params} searchParams={props.searchParams} />
       </Suspense>

@@ -57,7 +57,7 @@ export function PayButton({ contractId, label }: { contractId: string; label: st
     <div className="flex flex-col gap-2">
       <Button type="button" onClick={pay} disabled={busy} aria-busy={busy}>{busy ? "결제창 여는 중" : label}</Button>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <p className="text-xs text-muted-foreground">토스페이먼츠 테스트 결제입니다. 실제로 돈이 나가지 않습니다.</p>
+      <p className="help">토스페이먼츠 테스트 결제입니다. 실제로 돈이 나가지 않습니다.</p>
     </div>
   );
 }

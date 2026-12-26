@@ -36,8 +36,8 @@ async function Recommendations({ base }: { base: ProjectRow }) {
   if (rows.length === 0) return null;
   return (
     <section aria-labelledby="rec" className="flex flex-col gap-3">
-      <h2 id="rec" className="text-lg font-semibold">비슷한 프로젝트</h2>
-      <ul className="flex flex-col gap-3">{rows.map((p) => <ProjectCard key={p.id} p={p} />)}</ul>
+      <h2 id="rec" className="t-h3">비슷한 프로젝트</h2>
+      <ul className="cards">{rows.map((p) => <ProjectCard key={p.id} p={p} />)}</ul>
     </section>
   );
 }
@@ -58,14 +58,14 @@ async function ApplyArea({ p, userId }: { p: ProjectRow; userId: string | null }
   }
   if (mine) {
     return (
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-4 text-sm">
+      <div className="flex flex-wrap items-center gap-3 panel text-sm">
         <span>지원 상태: <strong>{APPLICATION_STATUS_LABEL[mine.status]}</strong></span>
         <Link href={`/me/applications#application-${mine.id}`} className={buttonVariants({ variant: "outline" })}>내 지원서 보기</Link>
       </div>
     );
   }
   if (p.phase === "upcoming") {
-    return <p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">모집 시작일({formatDate(p.recruit_start_at)})부터 지원할 수 있습니다.</p>;
+    return <p className="panel text-sm text-muted-foreground">모집 시작일({formatDate(p.recruit_start_at)})부터 지원할 수 있습니다.</p>;
   }
   if (p.phase !== "open") return null;
   return <Link href={`/projects/${p.id}/apply`} className={buttonVariants()}>지원하기</Link>;
@@ -116,32 +116,32 @@ async function Detail({ params, searchParams }: {
     <>
       {notice && <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">{notice}</p>}
       {error && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
-      <article className="flex flex-col gap-5">
+      <article className="flex flex-col gap-6">
         <header className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <PhaseBadge phase={p.phase} />
-            {deal && <span className="rounded-md border border-border px-2 py-0.5 text-xs">거래 단계: {deal}</span>}
+            {deal && <span className="inline-flex min-h-6 items-center rounded-[4px] border border-border px-2 text-[13px] leading-[19px] font-semibold">거래 단계: {deal}</span>}
             <span>{p.category}</span>
           </div>
           <div className="flex items-start justify-between gap-3">
-            <h1 className="text-2xl font-bold">{p.title}</h1>
+            <h1 className="t-h1">{p.title}</h1>
             <BookmarkToggle projectId={p.id} userId={user?.id ?? null} />
           </div>
           <p className="text-sm text-muted-foreground">의뢰인 <Link href={`/users/${p.client_id}`} className="hover:underline">{p.client_name || "이름 없음"}</Link></p>
         </header>
-        <dl className="grid grid-cols-2 gap-3 rounded-xl border border-border p-4 text-sm sm:grid-cols-4">
-          <div><dt className="text-muted-foreground">예산</dt><dd className="font-medium">{formatBudget(p.budget_min, p.budget_max)}</dd></div>
-          <div><dt className="text-muted-foreground">예상 기간</dt><dd className="font-medium">{p.duration_days}일</dd></div>
-          <div><dt className="text-muted-foreground">모집 기간</dt><dd className="font-medium">{formatDate(p.recruit_start_at)} ~ {formatDate(p.recruit_end_at)}</dd></div>
-          <div><dt className="text-muted-foreground">지원자</dt><dd className="font-medium" data-testid="applicant-count">{p.applicant_count ?? 0}명</dd></div>
+        <dl className="panel grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+          <div><dt className="text-sm text-muted-foreground">예산</dt><dd>{formatBudget(p.budget_min, p.budget_max)}</dd></div>
+          <div><dt className="text-sm text-muted-foreground">예상 기간</dt><dd>{p.duration_days}일</dd></div>
+          <div><dt className="text-sm text-muted-foreground">모집 기간</dt><dd>{formatDate(p.recruit_start_at)} ~ {formatDate(p.recruit_end_at)}</dd></div>
+          <div><dt className="text-sm text-muted-foreground">지원자</dt><dd data-testid="applicant-count">{p.applicant_count ?? 0}명</dd></div>
         </dl>
-        <section aria-labelledby="desc" className="flex flex-col gap-2">
-          <h2 id="desc" className="text-lg font-semibold">설명</h2>
-          <p className="whitespace-pre-wrap text-sm leading-relaxed">{p.description}</p>
+        <section aria-labelledby="desc" className="flex flex-col gap-3">
+          <h2 id="desc" className="t-h3">설명</h2>
+          <p className="whitespace-pre-wrap">{p.description}</p>
         </section>
-        <section aria-labelledby="skills" className="flex flex-col gap-2">
-          <h2 id="skills" className="text-lg font-semibold">필요한 기술</h2>
-          <ul className="flex flex-wrap gap-1">{p.skills.map((s) => <li key={s} className="rounded-md bg-muted px-2 py-0.5 text-sm">{s}</li>)}</ul>
+        <section aria-labelledby="skills" className="flex flex-col gap-3">
+          <h2 id="skills" className="t-h3">필요한 기술</h2>
+          <ul className="flex flex-wrap gap-2">{p.skills.map((s) => <li key={s} className="tag">{s}</li>)}</ul>
         </section>
         {!isOwner && <ApplyArea p={p} userId={user?.id ?? null} />}
         {isOwner && (
@@ -162,7 +162,7 @@ async function Detail({ params, searchParams }: {
 
 export default function ProjectDetailPage(props: PageProps<"/projects/[id]">) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-6 py-10">
+    <main className="page">
       <Link href="/projects" className="text-sm text-muted-foreground hover:text-foreground">← 프로젝트 찾기</Link>
       <Suspense fallback={<p className="text-sm text-muted-foreground">불러오는 중</p>}>
         <Detail params={props.params} searchParams={props.searchParams} />

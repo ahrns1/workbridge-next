@@ -41,8 +41,8 @@ async function ApplyBody({ params }: { params: PageProps<"/projects/[id]/apply">
   }
   return (
     <>
-      <section aria-labelledby="target" className="flex flex-col gap-1 rounded-xl border border-border p-4 text-sm">
-        <h2 id="target" className="font-semibold">{p.title}</h2>
+      <section aria-labelledby="target" className="flex flex-col gap-1 panel text-sm">
+        <h2 id="target" className="t-h3">{p.title}</h2>
         <p className="text-muted-foreground">
           예산 {formatBudget(p.budget_min, p.budget_max)} · 예상 기간 {p.duration_days}일 · 마감 {formatDate(p.recruit_end_at)}
         </p>
@@ -54,8 +54,8 @@ async function ApplyBody({ params }: { params: PageProps<"/projects/[id]/apply">
 
 export default function ApplyPage(props: PageProps<"/projects/[id]/apply">) {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-6 py-12">
-      <h1 className="text-2xl font-bold">지원하기</h1>
+    <main className="page">
+      <h1 className="t-h1">지원하기</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">불러오는 중</p>}>
         <ApplyBody params={props.params} />
       </Suspense>

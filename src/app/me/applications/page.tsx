@@ -55,19 +55,19 @@ async function ApplicationList({ searchParams }: { searchParams: PageProps<"/me/
       {error && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">지원 현황을 불러오지 못했습니다.</p>}
       <p aria-live="polite" className="text-sm text-muted-foreground">지원 {rows.length}건</p>
       {rows.length === 0 ? (
-        <div className="flex flex-col gap-3 rounded-xl border border-dashed border-border p-6 text-sm">
+        <div className="flex flex-col gap-3 panel border-dashed text-sm">
           <p>아직 지원한 프로젝트가 없습니다.</p>
           <Link className={buttonVariants({ variant: "outline" })} href="/projects?phase=open">모집 중인 프로젝트 보기</Link>
         </div>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="cards">
           {rows.map((a) => (
-            <li key={a.id} id={`application-${a.id}`} className="flex flex-col gap-2 rounded-xl border border-border p-4 target:border-primary">
+            <li key={a.id} id={`application-${a.id}`} className="flex flex-col gap-2 panel target:border-primary">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 {a.project && !a.project.deleted_at
-                  ? <Link href={`/projects/${a.project_id}`} className="font-semibold hover:underline">{a.project.title}</Link>
-                  : <span className="font-semibold text-muted-foreground">삭제된 프로젝트</span>}
-                <span className={`rounded-md border px-2 py-0.5 text-xs ${TONE[a.status]}`} data-testid="application-status">
+                  ? <Link href={`/projects/${a.project_id}`} className="t-h3 hover:underline">{a.project.title}</Link>
+                  : <span className="t-h3 text-muted-foreground">삭제된 프로젝트</span>}
+                <span className={`inline-flex min-h-6 items-center rounded-[4px] border px-2 text-[13px] leading-[19px] font-semibold ${TONE[a.status]}`} data-testid="application-status">
                   {APPLICATION_STATUS_LABEL[a.status]}
                 </span>
               </div>
@@ -92,8 +92,8 @@ async function ApplicationList({ searchParams }: { searchParams: PageProps<"/me/
 
 export default function MyApplicationsPage(props: PageProps<"/me/applications">) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-10">
-      <h1 className="text-2xl font-bold">내 지원 현황</h1>
+    <main className="page">
+      <h1 className="t-h1">내 지원 현황</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">불러오는 중</p>}>
         <ApplicationList searchParams={props.searchParams} />
       </Suspense>

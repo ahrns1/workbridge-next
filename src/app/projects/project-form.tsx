@@ -10,6 +10,7 @@ import { BUDGET_MAX_MANWON } from "@/lib/projects";
 import { submitKeepingInputs } from "@/lib/keep-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -27,14 +28,13 @@ export type ProjectFormValues = {
 };
 
 const STEPS = ["기본 정보", "필요 기술", "일정과 예산"] as const;
-const chip = "flex items-center gap-2 rounded-lg border border-border px-3 py-1.5 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/10";
 
 function Field({ id, label, hint, children }: { id: string; label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
       <Label htmlFor={id}>{label}</Label>
       {children}
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {hint && <p className="help">{hint}</p>}
     </div>
   );
 }
@@ -73,26 +73,25 @@ export function ProjectForm({ mode, initial, today, scheduleLocked }: {
   return (
     <form ref={formRef} onSubmit={submitKeepingInputs(action)} className="flex flex-col gap-6">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
-      <ol className="flex gap-2 text-sm" aria-label="등록 단계">
-        {STEPS.map((label, i) => (
-          <li key={label} aria-current={step === i + 1 ? "step" : undefined}
-            className={`flex-1 rounded-lg border px-3 py-2 ${step === i + 1 ? "border-primary bg-primary/10 font-medium" : "border-border text-muted-foreground"}`}>
-            {i + 1}. {label}
-          </li>
-        ))}
-      </ol>
+      <div className="flex flex-col gap-2">
+        <ol className="sr-only" aria-label="등록 단계">
+          {STEPS.map((label, i) => <li key={label} aria-current={step === i + 1 ? "step" : undefined}>{i + 1}. {label}</li>)}
+        </ol>
+        <p aria-hidden className="font-semibold">{step}/{STEPS.length} {STEPS[step - 1]}</p>
+        <div aria-hidden className="h-1 overflow-hidden rounded-full bg-secondary"><div className="h-full bg-primary" style={{ width: `${(step / STEPS.length) * 100}%` }} /></div>
+      </div>
 
       {state.error && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{state.error}</p>}
 
-      <section data-step="1" hidden={step !== 1} className="flex flex-col gap-5">
+      <section data-step="1" hidden={step !== 1} className="panel flex flex-col gap-6 [&[hidden]]:hidden">
         <Field id="title" label="제목 (필수)">
           <Input id="title" name="title" defaultValue={initial.title} maxLength={100} required />
         </Field>
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-base font-semibold">카테고리 (필수)</legend>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-2 gap-2">
             {CATEGORIES.map((c) => (
-              <label key={c} className={chip}>
+              <label key={c} className="choice">
                 <input type="radio" name="category" value={c} defaultChecked={initial.category === c} required />
                 {c}
               </label>
@@ -104,12 +103,12 @@ export function ProjectForm({ mode, initial, today, scheduleLocked }: {
         </Field>
       </section>
 
-      <section data-step="2" hidden={step !== 2} className="flex flex-col gap-5">
+      <section data-step="2" hidden={step !== 2} className="panel flex flex-col gap-6 [&[hidden]]:hidden">
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-base font-semibold">필요한 기술 (하나 이상)</legend>
           <div className="flex flex-wrap gap-2">
             {SKILL_OPTIONS.map((s) => (
-              <label key={s} className={chip}>
+              <label key={s} className="pick">
                 <input type="checkbox" name="skills" value={s} defaultChecked={initial.skills.includes(s)} />
                 {s}
               </label>
@@ -120,7 +119,7 @@ export function ProjectForm({ mode, initial, today, scheduleLocked }: {
           <Input id="skills_custom" name="skills_custom" defaultValue={customSkills.join(", ")} maxLength={300} placeholder="예: Supabase, Tailwind" />
         </Field>
       </section>
-      <section data-step="3" hidden={step !== 3} className="flex flex-col gap-5">
+      <section data-step="3" hidden={step !== 3} className="panel flex flex-col gap-6 [&[hidden]]:hidden">
         {scheduleLocked && (
           <p role="status" className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
             지원자가 있어 예산과 모집 일정은 바꿀 수 없습니다. 예상 기간만 고칠 수 있습니다. 바꾸면 지원자에게 알림이 갑니다.
@@ -131,17 +130,17 @@ export function ProjectForm({ mode, initial, today, scheduleLocked }: {
             defaultValue={initial.duration_days} required />
         </Field>
         {mode === "create" && <AiBudgetHelper formRef={formRef} />}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid gap-6 sm:grid-cols-2 sm:gap-4">
           <Field id="budget_min" label="최소 예산 (만 원, 필수)">
-            <Input id="budget_min" name="budget_min" type="number" inputMode="numeric" min={1} max={BUDGET_MAX_MANWON} step={1}
+            <MoneyInput id="budget_min" name="budget_min" min={1} max={BUDGET_MAX_MANWON} step={1}
               defaultValue={initial.budget_min} required readOnly={scheduleLocked} />
           </Field>
           <Field id="budget_max" label="최대 예산 (만 원, 필수)">
-            <Input id="budget_max" name="budget_max" type="number" inputMode="numeric" min={1} max={BUDGET_MAX_MANWON} step={1}
+            <MoneyInput id="budget_max" name="budget_max" min={1} max={BUDGET_MAX_MANWON} step={1}
               defaultValue={initial.budget_max} required readOnly={scheduleLocked} />
           </Field>
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid gap-6 sm:grid-cols-2 sm:gap-4">
           <Field id="recruit_start" label="모집 시작일 (필수)" hint="시작일이 오늘보다 뒤면 그날까지 '모집 예정'으로 보입니다.">
             <Input id="recruit_start" name="recruit_start" type="date" min={mode === "create" ? today : undefined}
               defaultValue={initial.recruit_start} required readOnly={scheduleLocked} />
@@ -197,7 +196,7 @@ function AiBudgetHelper({ formRef }: { formRef: React.RefObject<HTMLFormElement 
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
+    <div className="flex flex-col gap-3 rounded-xl bg-secondary p-4">
       <p className="text-sm">예산을 정하기 어렵다면 AI 단가 분석으로 기능별 단가를 받아 예산 칸을 채울 수 있습니다. 1~2단계 내용과 예상 기간으로 분석합니다.</p>
       <Button type="button" variant="outline" onClick={run} disabled={pending} aria-busy={pending} className="self-start">
         {pending ? "분석 중(최대 3분)" : "AI로 예산 추정"}

@@ -27,12 +27,12 @@ async function BookmarkList() {
       {error && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">북마크를 불러오지 못했습니다.</p>}
       <p aria-live="polite" className="text-sm text-muted-foreground">북마크 {rows.length}개</p>
       {rows.length === 0 ? (
-        <div className="flex flex-col gap-3 rounded-xl border border-dashed border-border p-6 text-sm">
+        <div className="flex flex-col gap-3 panel border-dashed text-sm">
           <p>저장한 프로젝트가 없습니다. 프로젝트 상세에서 북마크 버튼을 누르면 여기에 모입니다.</p>
           <Link className={buttonVariants({ variant: "outline" })} href="/projects">프로젝트 찾기</Link>
         </div>
       ) : (
-        <ul className="flex flex-col gap-3">{rows.map((p) => <ProjectCard key={p.id} p={p} />)}</ul>
+        <ul className="cards">{rows.map((p) => <ProjectCard key={p.id} p={p} />)}</ul>
       )}
     </>
   );
@@ -40,8 +40,8 @@ async function BookmarkList() {
 
 export default function MyBookmarksPage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-10">
-      <h1 className="text-2xl font-bold">내 북마크</h1>
+    <main className="page">
+      <h1 className="t-h1">내 북마크</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">불러오는 중</p>}>
         <BookmarkList />
       </Suspense>

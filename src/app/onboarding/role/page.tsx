@@ -31,8 +31,8 @@ async function RoleBody({ searchParams }: { searchParams: PageProps<"/onboarding
 
 export default function RolePage(props: PageProps<"/onboarding/role">) {
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-6 py-16">
-      <h1 className="text-2xl font-bold">역할 선택</h1>
+    <main className="page">
+      <h1 className="t-h1">역할 선택</h1>
       <p className="text-sm text-muted-foreground">역할은 한 번 정하면 바꿀 수 없습니다.</p>
       <Suspense fallback={<p className="text-sm text-muted-foreground">불러오는 중</p>}>
         <RoleBody searchParams={props.searchParams} />

@@ -35,16 +35,16 @@ export function AvatarField({ userId, initialUrl }: { userId: string; initialUrl
       <div className="flex items-center gap-4">
         {safeImageUrl(url) ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={safeImageUrl(url)!} alt="프로필 이미지 미리 보기" className="size-16 rounded-full border border-border object-cover" />
+          <img src={safeImageUrl(url)!} alt="프로필 이미지 미리 보기" className="size-16 shrink-0 rounded-full border border-border object-cover" />
         ) : (
-          <div className="size-16 rounded-full border border-dashed border-border" aria-hidden />
+          <div className="size-16 shrink-0 rounded-full border border-dashed border-border" aria-hidden />
         )}
-        <input id="avatar" type="file" accept="image/png,image/jpeg,image/webp" onChange={onChange} disabled={busy} className="text-sm" />
+        <input id="avatar" type="file" accept="image/png,image/jpeg,image/webp" onChange={onChange} disabled={busy} className="min-w-0 text-sm" />
       </div>
       <input type="hidden" name="avatar_url" value={url} />
       {busy && <p className="text-sm text-muted-foreground">올리는 중</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <p className="text-xs text-muted-foreground">이미지를 고른 뒤 아래 저장 버튼을 눌러야 프로필에 반영됩니다.</p>
+      <p className="help">이미지를 고른 뒤 아래 저장 버튼을 눌러야 프로필에 반영됩니다.</p>
     </div>
   );
 }

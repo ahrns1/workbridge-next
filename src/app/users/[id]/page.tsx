@@ -76,7 +76,7 @@ async function PublicProfile({ params }: { params: PageProps<"/users/[id]">["par
           ? <img src={p.avatar_url} alt="" className="size-16 rounded-full object-cover" />
           : <div aria-hidden className="flex size-16 items-center justify-center rounded-full bg-muted text-xl font-semibold">{p.name.slice(0, 1) || "?"}</div>}
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-bold">{p.name || "이름 없음"}</h1>
+          <h1 className="t-h1">{p.name || "이름 없음"}</h1>
           <p className="text-sm text-muted-foreground">{p.role === "client" ? "의뢰인" : "프리랜서"}{p.company_name ? ` · ${p.company_name}` : ""}</p>
           <p className="text-sm" data-testid="rating">
             {reviews.length
@@ -88,13 +88,13 @@ async function PublicProfile({ params }: { params: PageProps<"/users/[id]">["par
 
       {p.bio && <p className="whitespace-pre-wrap text-sm leading-relaxed">{p.bio}</p>}
 
-      <section className="flex flex-col gap-2 rounded-xl border border-border p-4 text-sm">
+      <section className="flex flex-col gap-2 panel text-sm">
         {p.role === "freelancer" ? (
           <dl className="grid grid-cols-[6rem_1fr] gap-x-3 gap-y-2">
             <dt className="text-muted-foreground">활동 분야</dt><dd>{p.categories.join(", ") || "-"}</dd>
             <dt className="text-muted-foreground">경력</dt><dd>{p.career_years != null ? `${p.career_years}년` : "-"}</dd>
             <dt className="text-muted-foreground">기술</dt>
-            <dd className="flex flex-wrap gap-1">{p.skills.length ? p.skills.map((s) => <span key={s} className="rounded-md bg-muted px-2 py-0.5 text-xs">{s}</span>) : "-"}</dd>
+            <dd className="flex flex-wrap gap-1">{p.skills.length ? p.skills.map((s) => <span key={s} className="tag">{s}</span>) : "-"}</dd>
             {p.portfolio_url && <><dt className="text-muted-foreground">포트폴리오</dt><dd><a href={p.portfolio_url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">열기</a></dd></>}
           </dl>
         ) : (
@@ -106,8 +106,8 @@ async function PublicProfile({ params }: { params: PageProps<"/users/[id]">["par
       </section>
 
       {p.role === "freelancer" && p.portfolio_images.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">포트폴리오 이미지</h2>
+        <section className="flex flex-col gap-3">
+          <h2 className="t-h3">포트폴리오 이미지</h2>
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {p.portfolio_images.map((src, i) => safeImageUrl(src) && (
               <li key={src}>
@@ -122,8 +122,8 @@ async function PublicProfile({ params }: { params: PageProps<"/users/[id]">["par
       )}
 
       {topTags.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">많이 받은 태그</h2>
+        <section className="flex flex-col gap-3">
+          <h2 className="t-h3">많이 받은 태그</h2>
           <ul className="flex flex-wrap gap-2">
             {topTags.map(([t, n]) => <li key={t} className="rounded-full border border-border px-3 py-1 text-sm">{t} {n}</li>)}
           </ul>
@@ -131,13 +131,13 @@ async function PublicProfile({ params }: { params: PageProps<"/users/[id]">["par
       )}
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">받은 리뷰</h2>
+        <h2 className="t-h3">받은 리뷰</h2>
         {reviews.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-border p-6 text-sm">거래를 마친 상대가 남긴 리뷰가 여기에 보입니다.</p>
+          <p className="panel border-dashed text-sm">거래를 마친 상대가 남긴 리뷰가 여기에 보입니다.</p>
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul className="cards">
             {reviews.map((r) => (
-              <li key={r.id} className="flex flex-col gap-1 rounded-xl border border-border p-4 text-sm">
+              <li key={r.id} className="flex flex-col gap-1 panel text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>
                     {r.reviewer ? <Link href={`/users/${r.reviewer.id}`} className="font-medium hover:underline">{r.reviewer.name || "이름 없음"}</Link> : "탈퇴한 사용자"}
@@ -159,7 +159,7 @@ async function PublicProfile({ params }: { params: PageProps<"/users/[id]">["par
 
 export default function UserProfilePage(props: PageProps<"/users/[id]">) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-10">
+    <main className="page">
       <Suspense fallback={<p className="text-sm text-muted-foreground">불러오는 중</p>}>
         <PublicProfile params={props.params} />
       </Suspense>

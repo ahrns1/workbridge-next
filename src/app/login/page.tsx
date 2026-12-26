@@ -15,8 +15,8 @@ async function LoginBody({ searchParams }: { searchParams: PageProps<"/login">["
 
 export default function LoginPage(props: PageProps<"/login">) {
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col gap-6 px-6 py-16">
-      <h1 className="text-2xl font-bold">로그인</h1>
+    <main className="page">
+      <h1 className="t-h1">로그인</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">불러오는 중</p>}>
         <LoginBody searchParams={props.searchParams} />
       </Suspense>

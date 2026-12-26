@@ -12,11 +12,11 @@ import { Input } from "@/components/ui/input";
 async function OpenProjects() {
   const { rows, total } = await searchProjects({ ...parseProjectQuery({}), phase: "open" });
   if (rows.length === 0) {
-    return <p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">지금 모집 중인 프로젝트가 없습니다.</p>;
+    return <p className="panel border-dashed text-center text-sm text-muted-foreground">지금 모집 중인 프로젝트가 없습니다.</p>;
   }
   return (
     <>
-      <ul className="flex flex-col gap-3">{rows.slice(0, 5).map((p) => <ProjectCard key={p.id} p={p} />)}</ul>
+      <ul className="cards">{rows.slice(0, 5).map((p) => <ProjectCard key={p.id} p={p} />)}</ul>
       {total > 5 && <Link href="/projects?phase=open" className={buttonVariants({ variant: "outline" })}>모집 중인 프로젝트 {total}개 모두 보기</Link>}
     </>
   );
@@ -24,7 +24,7 @@ async function OpenProjects() {
 
 export default function Home() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-10">
+    <main className="page">
       <form action="/projects" method="get" role="search" className="flex gap-2">
         <label htmlFor="home-q" className="sr-only">프로젝트 검색</label>
         <Input id="home-q" name="q" placeholder="찾는 일 (예: 로고, 랜딩 페이지)" maxLength={50} />
@@ -36,7 +36,7 @@ export default function Home() {
         ))}
       </nav>
       <section aria-labelledby="open" className="flex flex-col gap-3">
-        <h2 id="open" className="text-lg font-semibold">지금 모집 중</h2>
+        <h2 id="open" className="t-h1">지금 모집 중</h2>
         <Suspense fallback={<p className="text-sm text-muted-foreground">불러오는 중</p>}>
           <OpenProjects />
         </Suspense>

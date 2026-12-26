@@ -197,10 +197,10 @@ test.describe.serial("RFP 시연 영상", () => {
     await a.getByRole("navigation", { name: "페이지" }).getByRole("link", { name: "2", exact: true }).click();
     await a.waitForURL(/page=2/);
     await say(a, "2쪽으로 이동했습니다. 조건은 주소에 남습니다");
-    await a.getByRole("navigation", { name: "정렬" }).getByRole("link", { name: "마감임박순" }).click();
+    await a.getByLabel("정렬").selectOption({ label: "마감임박순" });
     await a.waitForURL(/sort=deadline/);
     await say(a, "마감임박순으로 정렬합니다");
-    await a.getByRole("navigation", { name: "정렬" }).getByRole("link", { name: "예산 높은순" }).click();
+    await a.getByLabel("정렬").selectOption({ label: "예산 높은순" });
     await a.waitForURL(/sort=budget/);
     await say(a, "예산 높은순으로 정렬합니다");
     await a.getByPlaceholder("제목이나 설명으로 찾기").first().fill("홈페이지");

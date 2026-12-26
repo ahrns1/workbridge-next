@@ -40,7 +40,7 @@ async function List({ searchParams }: { searchParams: PageProps<"/me/payments">[
       {error && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">결제 내역을 불러오지 못했습니다.</p>}
       <p className="text-sm text-muted-foreground">결제한 금액 합계 {formatWon(paidTotal)} · 정산받은 금액 합계 {formatWon(payoutTotal)}</p>
       {rows.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border p-6 text-sm">결제 내역이 없습니다.</p>
+        <p className="panel border-dashed text-sm">결제 내역이 없습니다.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
@@ -80,15 +80,15 @@ async function List({ searchParams }: { searchParams: PageProps<"/me/payments">[
           </table>
         </div>
       )}
-      <p className="text-xs text-muted-foreground">토스페이먼츠 테스트 결제입니다. 정산은 시연용 기록이며 실제 송금은 없습니다.</p>
+      <p className="help">토스페이먼츠 테스트 결제입니다. 정산은 시연용 기록이며 실제 송금은 없습니다.</p>
     </>
   );
 }
 
 export default function MyPaymentsPage(props: PageProps<"/me/payments">) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-10">
-      <h1 className="text-2xl font-bold">결제 내역</h1>
+    <main className="page">
+      <h1 className="t-h1">결제 내역</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">불러오는 중</p>}>
         <List searchParams={props.searchParams} />
       </Suspense>

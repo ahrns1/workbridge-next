@@ -86,8 +86,8 @@ const STEPS: { key: ContractStatus[]; label: string }[] = [
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-border p-4">
-      <h2 className="text-lg font-semibold">{title}</h2>
+    <section className="flex flex-col gap-3 panel">
+      <h2 className="t-h3">{title}</h2>
       {children}
     </section>
   );
@@ -282,7 +282,7 @@ async function Contract({ params, searchParams }: {
 
       {reviews.length > 0 && (
         <Section title="이 거래의 리뷰">
-          <ul className="flex flex-col gap-3">
+          <ul className="cards">
             {reviews.map((r) => (
               <li key={r.reviewer_id} className="flex flex-col gap-1 text-sm">
                 <span className="font-medium">{r.reviewer_id === c.client_id ? clientName : freelancerName} · 별점 {r.rating}점</span>
@@ -299,9 +299,9 @@ async function Contract({ params, searchParams }: {
 
 export default function ContractPage(props: PageProps<"/contracts/[id]">) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-10">
+    <main className="page">
       <Link href="/me/contracts" className="text-sm text-muted-foreground hover:text-foreground">← 내 계약</Link>
-      <h1 className="text-2xl font-bold">계약</h1>
+      <h1 className="t-h1">계약</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">불러오는 중</p>}>
         <Contract params={props.params} searchParams={props.searchParams} />
       </Suspense>

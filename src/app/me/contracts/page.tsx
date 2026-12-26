@@ -37,21 +37,21 @@ async function List({ searchParams }: { searchParams: PageProps<"/me/contracts">
       {sp.error === "forbidden" && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">계약을 찾지 못했습니다.</p>}
       {error && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">계약을 불러오지 못했습니다.</p>}
       {rows.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border p-6 text-sm">
+        <p className="panel border-dashed text-sm">
           아직 계약이 없습니다. 의뢰인이 지원을 수락하면 계약이 만들어집니다.
         </p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="cards">
           {rows.map((r) => {
             const role = r.client_id === user.id ? "client" : "freelancer";
             const other = role === "client" ? r.freelancer?.name : r.client?.name;
             const turn = MY_TURN[role].includes(r.status);
             return (
               <li key={r.id}>
-                <Link href={`/contracts/${r.id}`} className="flex flex-col gap-1 rounded-xl border border-border p-4 hover:border-primary">
+                <Link href={`/contracts/${r.id}`} className="flex flex-col gap-1 panel hover:border-primary">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold">{r.project?.title ?? "프로젝트"}</span>
-                    <span className={`rounded-md border px-2 py-0.5 text-xs ${turn ? "border-primary bg-primary/10 text-primary" : "border-border"}`}>
+                    <span className="t-h3">{r.project?.title ?? "프로젝트"}</span>
+                    <span className={`inline-flex min-h-6 items-center rounded-[4px] border px-2 text-[13px] leading-[19px] font-semibold ${turn ? "border-primary bg-primary/10 text-primary" : "border-border"}`}>
                       {CONTRACT_STATUS_LABEL[r.status]}
                     </span>
                   </div>
@@ -70,8 +70,8 @@ async function List({ searchParams }: { searchParams: PageProps<"/me/contracts">
 
 export default function MyContractsPage(props: PageProps<"/me/contracts">) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 px-6 py-10">
-      <h1 className="text-2xl font-bold">내 계약</h1>
+    <main className="page">
+      <h1 className="t-h1">내 계약</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">불러오는 중</p>}>
         <List searchParams={props.searchParams} />
       </Suspense>
