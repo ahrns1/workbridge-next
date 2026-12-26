@@ -37,6 +37,16 @@ export async function getUser(): Promise<SessionUser | null> {
   return { id: claims.sub, email: (claims.email as string | undefined) ?? null };
 }
 
+// 비밀번호 재설정 메일의 링크로 연 세션인지 본다. 보통 로그인으로는 현재 비밀번호 없이 비밀번호를 바꿀 수 없게 한다.
+const RECOVERY_SECONDS = 60 * 60;
+export async function isRecoverySession(): Promise<boolean> {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const amr = data?.claims?.amr as ({ method?: string; timestamp?: number } | string)[] | undefined;
+  const now = Date.now() / 1000;
+  return !!amr?.some((a) => typeof a === "object" && a.method === "recovery" && now - (a.timestamp ?? 0) < RECOVERY_SECONDS);
+}
+
 export async function getProfile(userId: string): Promise<Profile | null> {
   const supabase = await createClient();
   const { data } = await supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", userId).maybeSingle();

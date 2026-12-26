@@ -43,6 +43,7 @@
 |---|---|
 | 입력 | 쿼리 `code`(OAuth 또는 확인 메일의 인증 코드), `next` |
 | 출력 | 성공: 302로 `next` 또는 역할 선택. 실패: 302로 `/login?error=provider|callback&next=...` |
+| 비밀번호 재설정 | `next`가 `/reset-password`면 성공과 실패 모두 그 화면으로 보낸다(실패하면 만료 안내) |
 | 인증 | `code`를 세션으로 교환(`exchangeCodeForSession`, PKCE) |
 | 권한 | 누구나 |
 | 부수 효과 | 세션 쿠키 생성. 외부 주소 `next`는 버리고 `/`로 보낸다(시험 W17) |
@@ -65,6 +66,24 @@
 | 계정 탈취 방어 | 공격자가 남의 이메일로 비밀번호 가입만 하고 확인하지 않은 상태에서 주인이 Google로 로그인하면, 연결 때 확인되지 않은 identity를 지운다(공식 문서). 그래서 공격자의 비밀번호로는 들어갈 수 없다. 이 방어는 이메일 확인 필수일 때만 성립하므로 `mailer_autoconfirm`을 끈다(시험 U04) |
 | 설정 | Authentication > Sign In / Providers: Email(확인 필수), Google. 수동 연결(`linkIdentity`)은 쓰지 않는다 |
 | 실측(2026-12-17, 배포 주소, 시크릿 창) | (가) 이메일 가입과 확인을 마친 계정에 같은 Gmail로 Google 로그인: 같은 사용자 id에 Google identity가 더해지고 역할(의뢰인)이 유지됨, 역할 선택 화면 없음. (나) 확인하지 않은 비밀번호 가입 뒤 같은 Gmail로 Google 로그인: 이메일 identity가 지워지고 저장된 비밀번호도 없어져 Google만 남음. 판정은 `auth.identities`와 `auth.users` 읽기 전용 조회 |
+
+### 1.7 `requestPasswordReset` (Server Action, 비밀번호 찾기 `/forgot-password`)
+
+| 항목 | 내용 |
+|---|---|
+| 입력 | `email` |
+| 출력 | `{ sent: true, email }`. 계정이 없거나 메일 발송이 실패해도 같은 안내를 보인다(계정 유무를 알려 주지 않는다). 실패 원인은 서버 기록에만 남긴다. 이메일 형식 오류와 요청 과다는 `{ error, email }` |
+| 인증 | 없음 |
+| 부수 효과 | Supabase Auth가 재설정 메일을 보낸다. 링크는 `/auth/callback?next=/reset-password`로 돌아온다. 메일을 요청한 브라우저에서 열어야 한다(PKCE) |
+
+### 1.8 `updatePassword` (Server Action, 새 비밀번호 설정 `/reset-password`)
+
+| 항목 | 내용 |
+|---|---|
+| 입력 | `password`(8자 이상), `password_confirm` |
+| 출력 | 성공: `redirect("/reset-password?done=1")`. 실패: 칸별 오류(`passwordError`, `confirmError`) 또는 `{ error }` |
+| 인증 | 재설정 메일의 링크로 연 세션만(`isRecoverySession`: 토큰의 `amr`가 `recovery`이고 1시간 이내). 보통 로그인 세션이면 화면이 만료 안내를 보인다 |
+| 부수 효과 | 비밀번호 변경, 모든 기기 로그아웃 |
 
 ## 2. 프로필
 

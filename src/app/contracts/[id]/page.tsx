@@ -3,6 +3,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Check } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { MANWON, formatDate, isUuid } from "@/lib/projects";
@@ -125,6 +126,9 @@ async function Contract({ params, searchParams }: {
   const mySigned = isClient ? c.client_signed_at : c.freelancer_signed_at;
   const myReview = reviews.find((r) => r.reviewer_id === user.id);
   const stepIndex = STEPS.findIndex((s) => s.key.includes(c.status));
+  // 단계가 끝난 날짜. 금액 합의와 작업은 저장된 날짜가 따로 없어 비우거나 납품 요청일을 쓴다.
+  const signedAt = c.client_signed_at && c.freelancer_signed_at ? (c.client_signed_at > c.freelancer_signed_at ? c.client_signed_at : c.freelancer_signed_at) : null;
+  const stepDates = [null, signedAt, paid?.approved_at, c.delivery_requested_at, c.completed_at, c.completed_at];
   const f = { contract_id: c.id };
   const done = typeof sp.done === "string" ? DONE[sp.done] : undefined;
   const err = typeof sp.error === "string" ? ERROR[sp.error] ?? ERROR.state : undefined;
@@ -144,16 +148,6 @@ async function Contract({ params, searchParams }: {
           상태: <strong data-testid="contract-status">{CONTRACT_STATUS_LABEL[c.status]}</strong> · 상대방:{" "}
           <Link href={`/users/${otherId}`} className="text-primary hover:underline">{otherName}</Link>
         </p>
-        {stepIndex >= 0 && (
-          <ol className="flex flex-wrap gap-1 text-xs" aria-label="진행 단계">
-            {STEPS.map((s, i) => (
-              <li key={s.label} aria-current={i === stepIndex ? "step" : undefined}
-                className={`rounded-md px-2 py-1 ${i < stepIndex ? "bg-primary/10 text-primary" : i === stepIndex ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
-                {i + 1}. {s.label}
-              </li>
-            ))}
-          </ol>
-        )}
       </div>
 
       {/* 지금 내가 할 일 */}
@@ -240,6 +234,29 @@ async function Contract({ params, searchParams }: {
           </div>
         )}
       </Section>
+
+      {/* 진행 단계: 하이파이 원본의 세로 단계. 끝난 단계에는 날짜를 보인다. */}
+      {stepIndex >= 0 && (
+        <Section title="진행 단계">
+          <ol aria-label="진행 단계">
+            {STEPS.map((s, i) => {
+              const state = i < stepIndex || c.status === "completed" ? "done" : i === stepIndex ? "now" : "later";
+              return (
+                <li key={s.label} aria-current={i === stepIndex ? "step" : undefined}
+                  className="relative grid grid-cols-[24px_1fr] gap-x-3 pb-6 before:absolute before:top-6 before:bottom-0 before:left-[11.5px] before:w-px before:bg-border last:pb-0 last:before:hidden">
+                  <span aria-hidden className={`flex size-6 items-center justify-center rounded-full text-[13px] font-semibold ${state === "done" ? "bg-primary text-primary-foreground" : state === "now" ? "border-2 border-primary text-primary" : "border border-input text-muted-foreground"}`}>
+                    {state === "done" ? <Check className="size-4" /> : i + 1}
+                  </span>
+                  <div>
+                    <p className={state === "later" ? "text-muted-foreground" : "font-semibold"}>{s.label}{state === "done" && <span className="sr-only"> 끝남</span>}</p>
+                    {state === "done" && stepDates[i] && <p className="help">{formatDate(stepDates[i])}</p>}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </Section>
+      )}
 
       {/* 자동 생성 계약서 */}
       <Section title="계약서">

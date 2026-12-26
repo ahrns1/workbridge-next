@@ -14,7 +14,8 @@ import { Textarea } from "@/components/ui/textarea";
 export function ApplyForm({ projectId }: { projectId: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(applyToProject, {});
   return (
-    <form action={action} className="panel flex flex-col gap-6">
+    <form action={action} className="flex flex-col gap-6">
+      <div className="panel flex flex-col gap-6">
       <input type="hidden" name="project_id" value={projectId} />
       {state.error && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{state.error}</p>}
       <div className="flex flex-col gap-2">
@@ -34,7 +35,10 @@ export function ApplyForm({ projectId }: { projectId: string }) {
         </div>
       </div>
       <p className="help">제출한 지원서는 고치거나 다시 보낼 수 없습니다. 한 프로젝트에 한 번만 지원할 수 있습니다.</p>
-      <Button type="submit" disabled={pending} aria-busy={pending}>{pending ? "보내는 중" : "지원서 제출"}</Button>
+      </div>
+      <div className="mbar md:flex-col">
+        <Button type="submit" disabled={pending} aria-busy={pending}>{pending ? "보내는 중" : "지원서 제출"}</Button>
+      </div>
     </form>
   );
 }

@@ -68,7 +68,7 @@ async function ApplyArea({ p, userId }: { p: ProjectRow; userId: string | null }
     return <p className="panel text-sm text-muted-foreground">모집 시작일({formatDate(p.recruit_start_at)})부터 지원할 수 있습니다.</p>;
   }
   if (p.phase !== "open") return null;
-  return <Link href={`/projects/${p.id}/apply`} className={buttonVariants()}>지원하기</Link>;
+  return <div className="mbar md:flex-col"><Link href={`/projects/${p.id}/apply`} className={buttonVariants()}>지원하기</Link></div>;
 }
 
 // 북마크 토글(RFP 3.4.1). 비로그인은 로그인 뒤 이 상세로 돌아온다.
@@ -145,11 +145,15 @@ async function Detail({ params, searchParams }: {
         </section>
         {!isOwner && <ApplyArea p={p} userId={user?.id ?? null} />}
         {isOwner && (
-          <div className="flex flex-wrap gap-2">
-            <Link href={`/me/projects/${p.id}`} className={buttonVariants()}>지원자 관리</Link>
-            {editable && <Link href={`/projects/${p.id}/edit`} className={buttonVariants({ variant: "outline" })}>수정</Link>}
+          <div className="contents md:flex md:flex-wrap md:gap-2">
+            <div className="mbar max-md:order-last">
+              <Link href={`/me/projects/${p.id}`} className={buttonVariants()}>지원자 관리</Link>
+              {editable && <Link href={`/projects/${p.id}/edit`} className={buttonVariants({ variant: "outline" })}>수정</Link>}
+            </div>
+            <div className="flex flex-wrap gap-2">
             <Link href={`/projects/${p.id}/estimate`} className={buttonVariants({ variant: "outline" })}>AI 단가 분석</Link>
             {editable && <DeleteProjectButton id={p.id} />}
+            </div>
           </div>
         )}
       </article>

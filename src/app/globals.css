@@ -190,6 +190,17 @@
   &:has(:checked) { border-color: var(--primary); background: var(--secondary); color: var(--primary); }
   &:has(:focus-visible) { outline: 3px solid var(--ring); outline-offset: 2px; }
 }
+/* 휴대폰에서 화면 아래에 붙는 버튼 줄. md 이상에서는 보통 줄이다. */
+@utility mbar {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  @media (width < 48rem) {
+    position: sticky; bottom: 0; z-index: 10; margin-inline: -16px; background: var(--background);
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 16px rgb(25 31 40 / 0.12);
+    & > * { flex: 1 1 0; }
+  }
+}
+/* 안내 상자 */
+@utility notice { display: flex; flex-direction: column; gap: 8px; border-radius: 12px; padding: 16px; background: var(--secondary); }
 /* 검색 필터: 1024 이상에서는 "필터 설정" 버튼 없이 왼쪽에 늘 펼친다. 펼치기를 지원하지 않는 브라우저는 버튼을 그대로 쓴다. */
 @supports selector(::details-content) {
   @media (width >= 64rem) {

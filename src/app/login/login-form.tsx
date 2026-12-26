@@ -3,7 +3,7 @@ import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import { signIn, type FormState } from "@/app/actions/auth";
 import { createClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -62,6 +62,7 @@ export function LoginForm({ next, errorKey }: { next: string; errorKey: string |
         </div>
         {message && <p role="alert" className="text-sm text-destructive">{message}</p>}
         <Button type="submit" disabled={pending} aria-busy={pending}>{pending ? "로그인 중" : "로그인"}</Button>
+        <Link className={buttonVariants({ variant: "ghost" })} href="/forgot-password">비밀번호 찾기</Link>
       </form>
       <p className="text-sm text-muted-foreground">
         계정이 없으신가요? <Link className="text-primary underline-offset-4 hover:underline" href={`/signup?next=${encodeURIComponent(next)}`}>회원가입</Link>

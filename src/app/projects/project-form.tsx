@@ -152,7 +152,7 @@ export function ProjectForm({ mode, initial, today, scheduleLocked }: {
       </section>
 
 
-      <div className="flex justify-between gap-2">
+      <div className="mbar justify-between">
         <Button type="button" variant="outline" onClick={() => setStep((s) => Math.max(1, s - 1))} disabled={step === 1}>이전</Button>
         {/* key를 달리해 두 버튼을 다른 DOM 요소로 만든다. 같은 요소를 재사용하면 "다음" 클릭 도중 type이 submit으로 바뀌어 바로 저장된다. */}
         {step < 3 ? (

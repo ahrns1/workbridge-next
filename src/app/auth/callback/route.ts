@@ -13,9 +13,13 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient();
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error && data.user) {
+      // 비밀번호 재설정 메일에서 왔으면 역할 선택보다 새 비밀번호 화면이 먼저다.
+      if (next === "/reset-password") return NextResponse.redirect(new URL(next, origin));
       return NextResponse.redirect(new URL(await pathAfterLogin(data.user.id, next), origin));
     }
   }
+  // 재설정 링크가 만료됐거나 이미 쓴 링크면 그 화면이 안내한다.
+  if (next === "/reset-password") return NextResponse.redirect(new URL(next, origin));
   const reason = searchParams.get("error_description") ? "provider" : "callback";
   return NextResponse.redirect(new URL(`/login?error=${reason}&next=${encodeURIComponent(next)}`, origin));
 }
